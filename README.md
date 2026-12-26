@@ -5,7 +5,8 @@
 - 包名：`com.dsh.mindustrylauncher`
 - 当前版本：**8.7**（versionCode 84）
 - 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
-- 发布产物：`release/像素工厂启动器-8.7.apk`
+- 发布产物：`release/像素工厂启动器-8.7.apk`（Android 版）
+- PC 版发布包：`release/pixel-factory-launcher-pc-8.7.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v8.7 Release）
 - 游戏截图（60 FPS 实测，Adreno 613）：
 
   ![游戏运行截图](docs/screenshot-game.jpg)
@@ -19,6 +20,7 @@
 - [功能特性](#功能特性)
 - [工作原理](#工作原理)
 - [自研性能优化](#自研性能优化)
+- [PC 版（电脑端）](#pc-版电脑端)
 - [使用步骤](#使用步骤)
 - [模组说明](#模组说明)
 - [目录结构](#目录结构)
@@ -144,6 +146,29 @@
 
 ---
 
+## PC 版（电脑端）
+
+同一仓库、同一 **v8.7 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-8.7.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
+
+- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-8.7.jar`
+- 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
+- 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
+- 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
+- 诊断：系统/Java/内存信息、实例信息与启动命令、数据占用、`last_log.txt` / `launch.log` / `crashes` 日志查看、复制诊断报告
+- 设置：Java 路径、最大内存（`-Xmx`）、JVM / 游戏附加参数、当前实例数据目录模式（系统默认 / 实例隔离）、版本隔离开关、复制系统数据到隔离目录
+- 数据目录隔离：实例隔离模式下启动游戏时通过环境变量（Windows `APPDATA` / Linux `XDG_DATA_HOME` / macOS `-Duser.home`）把 `settings.bin`、`mods`、`saves` 等读写到该实例自己的目录，多实例互不覆盖
+- 截图与更详细说明见 [`pc/README.md`](pc/README.md) 与 `pc/使用说明.txt`
+
+| 实例 | 模组 |
+| --- | --- |
+| ![PC 实例页](pc/screenshots/instances.png) | ![PC 模组页](pc/screenshots/mods.png) |
+
+| 图形 | 设置 |
+| --- | --- |
+| ![PC 图形页](pc/screenshots/graphics.png) | ![PC 设置页](pc/screenshots/settings.png) |
+
+---
+
 ## 目录结构
 
 ```text
@@ -170,7 +195,15 @@
 │   ├── 使用说明.md                    # 使用说明（历史 7.1 版）
 │   ├── 启动器说明.txt                 # 完整更新记录（至 8.7 修订）
 │   └── screenshot-game.jpg            # 游戏内 60 FPS 实测截图
-└── release/像素工厂启动器-8.7.apk     # 已签名发布 APK
+├── pc/                                # PC 版（Windows / Linux / macOS）源码与说明
+│   ├── src/com/dsh/mindustrylauncher/pc/
+│   ├── res/pc_res/                    # logo/字体/图标资源
+│   ├── screenshots/                   # PC 版界面截图
+│   ├── build.sh / build.bat
+│   ├── README.md / 使用说明.txt
+├── release/
+│   ├── 像素工厂启动器-8.7.apk         # Android 已签名发布 APK
+│   └── pixel-factory-launcher-pc-8.7.zip  # PC 版发布包（jar + bat + sh + 说明）
 ```
 
 ---
