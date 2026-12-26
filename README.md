@@ -7,6 +7,7 @@
 - 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
 - 发布产物：`release/像素工厂启动器-8.7.apk`（Android 版）
 - PC 版发布包：`release/pixel-factory-launcher-pc-8.7.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v8.7 Release）
+- 宣传片：`pixel-factory-launcher-promo-8.7.mp4`（v8.7 Release 资产，64 秒 1080p 原创配乐 + 中文逐字字幕；PC 版“关于”里也可点“观看宣传片”）
 - 游戏截图（60 FPS 实测，Adreno 613）：
 
   ![游戏运行截图](docs/screenshot-game.jpg)
@@ -21,6 +22,7 @@
 - [工作原理](#工作原理)
 - [自研性能优化](#自研性能优化)
 - [PC 版（电脑端）](#pc-版电脑端)
+- [宣传片](#宣传片)
 - [使用步骤](#使用步骤)
 - [模组说明](#模组说明)
 - [目录结构](#目录结构)
@@ -155,7 +157,7 @@
 - 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
 - 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
 - 诊断：系统/Java/内存信息、实例信息与启动命令、数据占用、`last_log.txt` / `launch.log` / `crashes` 日志查看、复制诊断报告
-- 设置：Java 路径（留空时优先使用游戏目录自带的 `jre`/`runtime`，否则用当前 Java）、最大内存（`-Xmx`）、JVM / 游戏附加参数、当前实例数据目录模式（系统默认 / 实例隔离）、版本隔离开关、复制系统数据到隔离目录
+- 设置：Java 路径（留空时优先使用游戏目录自带的 `jre`/`runtime`，否则用当前 Java）、最大内存（`-Xmx`）、JVM / 游戏附加参数、当前实例数据目录模式（系统默认 / 实例隔离）、版本隔离开关、复制系统数据到隔离目录；“关于”里可观看宣传片
 - 数据目录隔离：实例隔离模式下启动游戏时通过环境变量（Windows `APPDATA` / Linux `XDG_DATA_HOME` / macOS `-Duser.home`）把 `settings.bin`、`mods`、`saves` 等读写到该实例自己的目录，多实例互不覆盖
 - 截图与更详细说明见 [`pc/README.md`](pc/README.md) 与 `pc/使用说明.txt`
 
@@ -166,6 +168,19 @@
 | 图形 | 设置 |
 | --- | --- |
 | ![PC 图形页](pc/screenshots/graphics.png) | ![PC 设置页](pc/screenshots/settings.png) |
+
+---
+
+## 宣传片
+
+[![像素工厂启动器宣传片预览](docs/promo-preview.gif)](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
+
+- 时长 64 秒 · 1920×1080 · 30fps · H.264 + AAC
+- 原创电子配乐（贴合游戏风格的合成器/鼓点，无版权问题，无人声）
+- 中文逐字打字机字幕，主要展示 PC 版五个页面与弹窗
+- 片尾强调 **双端通用**：Android 载体启动器 8.7 + PC 版启动器 8.7，同一仓库、同一 v8.7 Release 同步发布
+- 下载/在线播放：[`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
+- PC 版启动器“设置 → 关于”里也有“观看宣传片”按钮，会外链打开该视频
 
 ---
 

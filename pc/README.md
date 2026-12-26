@@ -34,6 +34,18 @@
 
 因此各实例的 `settings.bin`、`mods`、`saves`、`schematics` 互不覆盖，同时不需要修改游戏本体。
 
+## 宣传片
+
+宣传片（64 秒，1080p，原创电子配乐，无配音、中文逐字打字字幕）在 v8.7 Release 资产：
+[`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
+PC 版启动器“关于”里也有“观看宣传片”按钮。
+
+## 宣传片
+
+[![宣传片预览](../docs/promo-preview.gif)](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
+
+（64 秒 1080p，原创配乐 + 中文逐字字幕，片尾“双端通用”；PC 版“设置 → 关于”里也有“观看宣传片”按钮。）
+
 ## 截图
 
 | 模组 | 图形 |

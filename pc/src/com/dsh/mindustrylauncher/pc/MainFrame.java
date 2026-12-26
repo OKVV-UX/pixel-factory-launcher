@@ -1516,10 +1516,13 @@ public class MainFrame extends JFrame{
         JPanel aboutBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         aboutBtns.setOpaque(false);
         aboutBtns.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Ui.FlatButton promo = Ui.blueButton("观看宣传片");
+        promo.addActionListener(e -> openUri(Util.PROMO_URL));
         Ui.FlatButton link = Ui.blueButton("打开项目主页");
         link.addActionListener(e -> openUri(Util.PROJECT_URL));
         Ui.FlatButton openHome = Ui.button("打开启动器目录");
         openHome.addActionListener(e -> openFolder(store.homeDir));
+        aboutBtns.add(promo);
         aboutBtns.add(link);
         aboutBtns.add(openHome);
         about.add(aboutBtns);
