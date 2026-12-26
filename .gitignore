@@ -1,0 +1,7 @@
+# build outputs / local
+build/
+*.idsig
+*.keystore
+*.jks
+local.properties
+.DS_Store

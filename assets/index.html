@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MINDUSTRY</title>
+<style>
+@font-face{font-family:'MindustryFont';src:url('fonts/font.woff') format('woff');font-weight:normal;font-style:normal;font-display:swap}
+@font-face{font-family:'MindustryTech';src:url('fonts/tech.ttf') format('truetype');font-weight:normal;font-style:normal;font-display:swap}
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#2b3445;--text:#ffffff;--muted:#ffffff;--accent:#ffd166;--blue:#58a6ff;--green:#3fb950;--red:#f85149;--purple:#bc8cff;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{overflow-x:hidden;overflow-y:auto;height:100%;max-width:100%;margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;font-size:14px;-webkit-overflow-scrolling:touch;overscroll-behavior:none;overscroll-behavior-y:none;overscroll-behavior-x:none}
+body{overflow-x:hidden;overflow-y:visible;min-height:100%;max-width:100%;margin:0;padding:12px 12px 70px;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;font-size:14px;overscroll-behavior:none;overscroll-behavior-y:none;overscroll-behavior-x:none}
+h1{font-size:18px;margin:0 0 8px;color:#ffffff;letter-spacing:.5px;font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.brand-title{margin:0 0 8px;line-height:1;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.brand-logo{display:block;width:120px;max-width:100%;height:auto;margin:0 auto;object-fit:contain}
+.brand-sub{display:block;font-family:'MindustryTech','MindustryFont',sans-serif;font-size:15px;line-height:1;letter-spacing:2.5px;padding-left:2.5px;color:#ffffff;-webkit-text-stroke:0.8px #20242a;text-shadow:0 1px 0 #a7acb1,0 2px 0 #6f747a,0 3px 0 #34383d,0 4px 3px rgba(0,0,0,.65);white-space:nowrap}
+h2{font-size:15px;margin:14px 0 8px;color:var(--text)}
+h3{font-size:14px;margin:0 0 6px}
+.top{position:sticky;top:0;z-index:20;background:linear-gradient(var(--bg) 85%,transparent);padding-bottom:6px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.pill{font-size:11px;padding:3px 8px;border-radius:20px;border:1px solid var(--border);color:#ffffff;background:var(--panel)}
+.pill.ok{color:#ffffff;border-color:#24552d}
+.pill.bad{color:#ffffff;border-color:#6b2323}
+.pill.warn{color:#ffffff;border-color:#6b5a1f}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
+.tab{flex:0 0 auto;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:#ffffff;font-size:13px}
+.tab.active{background:var(--accent);color:#000000;border-color:var(--accent);font-weight:600}
+.banner{display:none;background:#3a2a10;border:1px solid #6b5a1f;color:#ffffff;border-radius:10px;padding:10px;margin-bottom:10px;font-size:13px;line-height:1.5}
+.banner.show{display:block}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;overflow-wrap:anywhere;color:var(--muted)}
+.empty{word-break:break-all;overflow-wrap:anywhere}
+.debug-box{max-width:100%;overflow:hidden}
+.btn{border:1px solid var(--border);background:var(--panel2);color:#ffffff;border-radius:8px;padding:7px 12px;font-size:13px;line-height:1.2}
+.btn:active{opacity:.7}
+.btn.pri{background:var(--accent);color:#000000;border-color:var(--accent);font-weight:600}
+.btn.blue{background:#1f3a5f;border-color:#2e5a8f;color:#ffffff}
+.btn.danger{background:#3a1d1d;border-color:#6b2323;color:#ffffff}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:7px}
+.btn.block{display:block;width:100%;margin-top:8px}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;border:1px solid var(--border);color:#ffffff;margin-left:4px}
+.badge.ok{color:#ffffff;border-color:#24552d}
+.badge.bad{color:#ffffff;border-color:#6b2323}
+.badge.warn{color:#ffffff;border-color:#6b5a1f}
+.list-item{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+.title{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.settings-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #202836}
+.settings-row:last-child{border-bottom:none}
+.settings-row .lbl{flex:1;font-size:13px}
+.settings-row input[type=number]{width:78px;background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:6px;font-size:13px}
+.switch{position:relative;width:46px;height:26px;flex:0 0 auto}
+.switch input{display:none}
+.slider{position:absolute;inset:0;background:#2a3342;border-radius:30px;transition:.2s;border:1px solid var(--border)}
+.slider:before{content:"";position:absolute;width:20px;height:20px;left:2px;top:2px;background:#8b98a5;border-radius:50%;transition:.2s}
+.switch input:checked + .slider{background:#2f5d3a;border-color:#3f7d4d}
+.switch input:checked + .slider:before{transform:translateX(20px);background:#3fb950}
+.preset-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.preset-row .btn{flex:1;min-width:90px}
+pre.log{background:#0a0e14;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;line-height:1.45;overflow:auto;max-height:280px;white-space:pre-wrap;word-break:break-all;color:#ffffff;margin:8px 0 0}
+.mod-avatar{width:58px;height:58px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:#0a0e14;border:1px solid var(--border)}
+.mod-avatar-text{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#ffffff}
+.mod-desc{font-size:12.5px;line-height:1.55;color:#ffffff;margin-top:6px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.mod-extra{margin-top:6px;line-height:1.65}
+.iso-box{padding:10px 12px}
+.iso-box input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;accent-color:#ffd166}
+.iso-box label{cursor:pointer}
+.mod-card{cursor:pointer}
+.mod-details{display:none;margin-top:10px;border-top:1px solid #202836;padding-top:8px;cursor:default}
+.mod-card.open .mod-details{display:block}
+.mod-actions{cursor:default}
+.mod-head{display:flex;gap:10px;align-items:flex-start}
+.path-box{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.path-row{display:flex;gap:6px;margin-top:6px}
+.path-input{flex:1;min-width:0;background:#0a0e14;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;font-size:13px}
+.fs{position:fixed;bottom:10px;left:12px;right:12px;background:#1c2330;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;color:#ffffff;box-shadow:0 4px 18px rgba(0,0,0,.5);display:none;z-index:50;word-break:break-all}
+.fs.show{display:block}
+.fs.err{border-color:#6b2323;color:#ffffff}
+.section-title{font-size:13px;color:var(--muted);margin:14px 0 8px;letter-spacing:.5px;font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.custom-bg{background-size:cover;background-position:center center;background-repeat:no-repeat;background-attachment:fixed;background-color:var(--bg)}
+html[data-tab="instances"]{overflow-y:hidden}
+.ls-dock{display:none}
+.ls-current{background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:4px 10px;display:flex;flex-direction:column;justify-content:center;min-width:180px;max-width:300px}
+.ls-current label{font-size:10px;color:var(--muted);line-height:1.2}
+.ls-current{cursor:pointer}
+.ls-current-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ffffff;font-size:14px;font-weight:600;padding:2px 0;min-width:0;font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.ls-current-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.ls-caret{flex:0 0 auto;font-size:12px;color:#ffffff}
+.ls-launch{min-width:128px;padding:12px 22px;font-size:18px;border-radius:8px}
+.inst-picker-mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:100;align-items:center;justify-content:center;padding:20px;touch-action:none}
+.inst-picker-mask.show{display:flex}
+.inst-picker-panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:min(540px,86vw);max-height:82vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.inst-picker-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border);font-size:15px;font-weight:600;color:#ffffff;font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.inst-picker-list{overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.inst-pick-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);cursor:pointer}
+.inst-pick-item:active{background:#243044}
+.inst-pick-item.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.inst-pick-avatar{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#0a0e14;border:1px solid var(--border);font-size:20px;font-weight:700;color:#ffffff;flex:0 0 auto}
+.inst-pick-name{font-size:14px;font-weight:600;color:#ffffff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.inst-pick-sub{font-size:11px;color:#ffffff;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inst-pick-badge{margin-left:auto;font-size:11px;color:#000000;background:var(--accent);border-radius:20px;padding:2px 8px;font-weight:600;flex:0 0 auto}
+.ui-modal-mask{display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:110;align-items:center;justify-content:center;padding:20px;touch-action:none}
+.ui-modal-mask.show{display:flex}
+.ui-modal-panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:min(520px,86vw);max-height:82vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.ui-modal-title{padding:13px 16px;font-size:16px;font-weight:600;color:#ffffff;border-bottom:1px solid var(--border);font-family:'MindustryFont',-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+.ui-modal-body{padding:14px 16px;color:#ffffff;font-size:13px;line-height:1.65;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.ui-modal-line{white-space:pre-wrap;word-break:break-word}
+.ui-modal-actions{display:flex;justify-content:flex-end;gap:10px;padding:10px 16px 14px;border-top:1px solid var(--border)}
+.ui-choice-list{display:flex;flex-direction:column;gap:8px}
+.ui-choice-item{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);color:#ffffff;cursor:pointer;font-size:14px}
+.ui-choice-item.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.ui-choice-item:active{background:#243044}
+.choice-btn{min-width:86px;display:inline-flex;align-items:center;justify-content:space-between;gap:8px}
+/* 固定横屏布局（已移除竖屏模式） */
+  html{height:100%;overflow-y:auto;overscroll-behavior:none;overscroll-behavior-y:none;overscroll-behavior-x:none}
+  body{padding:10px 14px 100px 148px;height:auto;min-height:100%;overflow:visible;overscroll-behavior:none;overscroll-behavior-y:none}
+  .top{position:fixed;left:0;top:0;bottom:0;width:132px;height:100vh;display:flex;flex-direction:column;align-items:stretch;padding:10px 8px 16px;background:var(--panel);border-right:1px solid var(--border);z-index:30;overflow:hidden;background-image:none;touch-action:none;overscroll-behavior:none;overscroll-behavior-y:none;overscroll-behavior-x:none}
+  .top h1{font-size:14px;text-align:center;margin:4px 0 12px;line-height:1.35;white-space:nowrap;letter-spacing:0}
+  .brand-logo{width:118px;margin:0 auto}
+  .tabs{display:flex;flex-direction:column;gap:8px;overflow:visible;padding:0;margin-top:auto}
+  .tab{width:100%;text-align:center;padding:10px 4px;font-size:14px;border-radius:8px}
+  .view{position:static;overflow:visible;padding:0}
+  body[data-tab="instances"] .ls-dock{display:flex;position:fixed;right:18px;bottom:16px;z-index:40;align-items:stretch;gap:10px}
+  .fs{left:148px;right:18px;bottom:86px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 class="brand-title"><img src="logo.png" alt="MINDUSTRY" class="brand-logo"><span class="brand-sub">LAUNCHER</span></h1>
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-tab="instances">实例</div>
+    <div class="tab" data-tab="mods">模组</div>
+    <div class="tab" data-tab="graphics">图形</div>
+    <div class="tab" data-tab="diag">诊断</div>
+    <div class="tab" data-tab="settings">设置</div>
+  </div>
+</div>
+
+<div id="view-instances" class="view"></div>
+<div id="view-mods" class="view" style="display:none"></div>
+<div id="view-graphics" class="view" style="display:none"></div>
+<div id="view-diag" class="view" style="display:none"></div>
+<div id="view-settings" class="view" style="display:none"></div>
+<div class="ls-dock" id="lsDock">
+  <div class="ls-current" onclick="openInstancePicker()">
+    <label>当前实例</label>
+    <div class="ls-current-btn"><span class="ls-current-name" id="lsCurrentName">暂无实例</span><span class="ls-caret">▾</span></div>
+  </div>
+  <button class="btn pri ls-launch" id="lsLaunchBtn" onclick="launchSelectedInstance()">启动</button>
+</div>
+<div class="inst-picker-mask" id="instPickerMask" onclick="if(event.target===this)closeInstancePicker()">
+  <div class="inst-picker-panel">
+    <div class="inst-picker-head"><span>选择当前实例</span><button class="btn sm" onclick="closeInstancePicker()">关闭</button></div>
+    <div class="inst-picker-list" id="instPickerList"></div>
+  </div>
+</div>
+<div class="ui-modal-mask" id="uiModalMask" onclick="if(event.target===this)resolveModal(null)">
+  <div class="ui-modal-panel">
+    <div class="ui-modal-title" id="uiModalTitle"></div>
+    <div class="ui-modal-body" id="uiModalBody"></div>
+    <div class="ui-modal-actions" id="uiModalActions"></div>
+  </div>
+</div>
+<div class="fs" id="fs"></div>
+
+<script>
+"use strict";
+let INFO = {storageOk:false, installOk:true, selected:""};
+let LAST_LOGS = [];
+let DATA_AUTH = false;
+let DATA_ROOT = "";
+let DATA_COVERS = false;
+let INSTANCES = [];
+let SELECTED = "";
+let CURRENT_TAB = "instances";
+let TAB_LOADED = {};
+let SETTINGS = null;
+let BG_VER = -1;
+
+function $(s){ return document.querySelector(s); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function jsq(s){ return String(s == null ? "" : s).replace(/\\/g, '\\\\').replace(/'/g, '\\u0027').replace(/"/g, '\\u0022').replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026'); }
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+function fmtBytes(n){
+  n = Number(n) || 0;
+  if(n < 1024) return n + " B";
+  if(n < 1048576) return (n/1024).toFixed(1) + " KB";
+  if(n < 1073741824) return (n/1048576).toFixed(1) + " MB";
+  return (n/1073741824).toFixed(2) + " GB";
+}
+function fmtTime(ms){
+  if(!ms) return "-";
+  const d = new Date(ms);
+  const p = x => String(x).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+function prettyVersion(v){
+  return String(v || "").replace(/pre-alpha/gi,"预览版").replace(/official/gi,"官方版").replace(/beta/gi,"测试版").replace(/alpha/gi,"内测版").replace(/release/gi,"正式版");
+}
+function cleanMcText(s){
+  return String(s == null ? "" : s)
+    .replace(/\[#[0-9a-fA-F]{3,8}\]/g, "")
+    .replace(/\[(?:red|orange|yellow|green|blue|purple|gray|grey|white|black|pink|cyan|accent|stat|neg|pos|info|royal|scarlet|sky|lightgray|darkgray)\]/gi, "")
+    .replace(/\[\]/g, "");
+}
+function partName(k){
+  return ({saves:"存档",mods:"模组","mods-disabled":"已禁用模组",maps:"地图",schematics:"蓝图",crashes:"崩溃日志",cache:"缓存"})[k] || k;
+}
+function call(fn){
+  try{
+    const r = window.And[fn].apply(window.And, Array.prototype.slice.call(arguments, 1));
+    return JSON.parse(r);
+  }catch(e){
+    return {ok:false, error:String(e)};
+  }
+}
+function callVoid(fn){
+  try{ window.And[fn].apply(window.And, Array.prototype.slice.call(arguments, 1)); }catch(e){ toast("错误: " + e, true); }
+}
+function toast(msg, isErr){
+  const el = $("#fs");
+  el.textContent = msg;
+  el.className = "fs show" + (isErr ? " err" : "");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = "fs"; }, 3200);
+}
+window.__showToast = function(msg, isErr){ toast(msg, isErr); };
+function loading(el, text){
+  el.innerHTML = '<div class="empty"><span class="spinner"></span>' + esc(text || "加载中...") + '</div>';
+}
+let UI_MODAL_RESOLVE = null;
+function closeUiModal(){
+  const m = document.getElementById("uiModalMask");
+  if(m) m.classList.remove("show");
+  UI_MODAL_RESOLVE = null;
+}
+function resolveModal(val){
+  const r = UI_MODAL_RESOLVE;
+  UI_MODAL_RESOLVE = null;
+  const m = document.getElementById("uiModalMask");
+  if(m) m.classList.remove("show");
+  if(r) r(val);
+}
+function uiConfirm(message, okText, cancelText){
+  return new Promise(resolve => {
+    UI_MODAL_RESOLVE = resolve;
+    document.getElementById("uiModalTitle").textContent = "提示";
+    const body = document.getElementById("uiModalBody");
+    body.innerHTML = "";
+    for(const line of String(message == null ? "" : message).split("\n")){
+      const div = document.createElement("div");
+      div.className = "ui-modal-line";
+      div.textContent = line;
+      body.appendChild(div);
+    }
+    const actions = document.getElementById("uiModalActions");
+    actions.innerHTML = "";
+    const cancel = document.createElement("button");
+    cancel.className = "btn";
+    cancel.textContent = cancelText || "取消";
+    cancel.onclick = () => resolveModal(false);
+    const ok = document.createElement("button");
+    ok.className = "btn pri";
+    ok.textContent = okText || "确定";
+    ok.onclick = () => resolveModal(true);
+    actions.appendChild(cancel);
+    actions.appendChild(ok);
+    document.getElementById("uiModalMask").classList.add("show");
+  });
+}
+function uiChoose(title, items){
+  return new Promise(resolve => {
+    UI_MODAL_RESOLVE = resolve;
+    document.getElementById("uiModalTitle").textContent = title;
+    const body = document.getElementById("uiModalBody");
+    body.innerHTML = "";
+    const list = document.createElement("div");
+    list.className = "ui-choice-list";
+    for(const it of items){
+      const row = document.createElement("div");
+      row.className = "ui-choice-item" + (it.active ? " active" : "");
+      row.textContent = it.label;
+      row.onclick = () => resolveModal(it.value);
+      list.appendChild(row);
+    }
+    body.appendChild(list);
+    const actions = document.getElementById("uiModalActions");
+    actions.innerHTML = "";
+    const cancel = document.createElement("button");
+    cancel.className = "btn";
+    cancel.textContent = "取消";
+    cancel.onclick = () => resolveModal(null);
+    actions.appendChild(cancel);
+    document.getElementById("uiModalMask").classList.add("show");
+  });
+}
+async function confirmThen(message, fn){
+  if(await uiConfirm(message)) fn();
+}
+
+/* ---------- top status ---------- */
+function refreshInfo(){
+  INFO = call("getInfo");
+  if(!INFO.ok){ toast(INFO.error || "无法读取信息", true); return; }
+  const st = call("getStorageStatus", SELECTED || "");
+  DATA_AUTH = !!(st.ok && st.authorized);
+  DATA_ROOT = (st.ok && st.root) ? st.root : "";
+  DATA_COVERS = !!(st.ok && (st.filesOk || st.modsOk));
+  if(INFO.autoSafeMode){
+    toast("检测到上次载体崩溃，已自动开启安全模式并关闭 GLES 缓存", true);
+    INFO.autoSafeMode = false;
+  }
+  refreshBackground();
+}
+async function refreshBackground(){
+  const v = Number(INFO.customBgVer || 0);
+  if(v === BG_VER) return;
+  BG_VER = v;
+  const fileOk = !!INFO.hasCustomBg;
+  if(!v || !fileOk){
+    document.body.classList.remove("custom-bg");
+    document.body.style.backgroundImage = "";
+    return;
+  }
+  const r = call("getCustomBackground");
+  if(r && r.ok && r.data){
+    document.body.style.backgroundImage = 'linear-gradient(rgba(13,17,23,.45), rgba(13,17,23,.45)), url("' + r.data + '")';
+    document.body.classList.add("custom-bg");
+  }else{
+    document.body.classList.remove("custom-bg");
+    document.body.style.backgroundImage = "";
+  }
+}
+function pickBackground(){
+  callVoid("pickBackground");
+}
+function clearBackground(){
+  const r = call("clearBackground");
+  if(!r.ok){ toast(r.error || "恢复默认背景失败", true); return; }
+  BG_VER = -1;
+  refreshInfo();
+  toast("已恢复默认背景");
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+function tabCacheKey(name){ return name + "::" + (SELECTED || ""); }
+function markTabFailed(name){ TAB_LOADED[tabCacheKey(name)] = false; }
+function loadTab(name, force){
+  if(name === "instances"){ loadInstances(); return; }
+  const key = tabCacheKey(name);
+  if(!force && TAB_LOADED[key]) return;
+  TAB_LOADED[key] = true;
+  if(name === "mods") loadMods();
+  else if(name === "graphics") loadGraphics();
+  else if(name === "diag") loadDiag();
+  else if(name === "settings") loadSettings();
+}
+function switchTab(name){
+  CURRENT_TAB = name;
+  closeInstancePicker();
+  document.body.dataset.tab = name;
+  document.documentElement.dataset.tab = name;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".view").forEach(v => v.style.display = "none");
+  $("#view-" + name).style.display = "";
+  loadTab(name, false);
+}
+
+/* ---------- instances ---------- */
+function importApk(){
+  const r = call("importApk");
+  if(!r.ok){ toast(r.error || "无法打开文件选择器", true); }
+}
+async function loadInstances(){
+  const el = $("#view-instances");
+  loading(el, "读取已导入的安装包...");
+  await sleep(20);
+  const r = call("listApkInstances");
+  if(!r.ok){ el.innerHTML = '<div class="empty">' + esc(r.error || "加载失败") + '</div>'; return; }
+  INSTANCES = r.instances || [];
+  if(r.selected) INFO.selected = r.selected;
+  const saved = INFO.selected || SELECTED;
+  if(saved && INSTANCES.some(x => x.id === saved)){
+    SELECTED = saved;
+  }else if(saved && INSTANCES.some(x => x.pkg === saved)){
+    // 兼容旧版按包名选中的记录，迁移为按导入 APK 实例隔离
+    SELECTED = INSTANCES.find(x => x.pkg === saved).id;
+    callVoid("setSelected", SELECTED);
+  }else{
+    SELECTED = "";
+  }
+  if(!SELECTED && INSTANCES.length && INSTANCES[0].id){
+    SELECTED = INSTANCES[0].id;
+    callVoid("setSelected", SELECTED);
+  }
+  updateLandscapeDock();
+  let h = `<div class="row" style="margin:6px 0 10px"><div class="grow"><b>APK 实例</b><div class="small muted">此处只显示当前实例详情；通过右下角“当前实例”切换，并点击“启动”运行</div></div><button class="btn pri" onclick="importApk()">导入安装包</button></div>`;
+  if(!INSTANCES.length){
+    h += `<div class="empty">还没有导入任何安装包<br><span class="small">点右上角“导入安装包”，选择手机里的 .apk 文件</span><br><br><button class="btn pri" onclick="importApk()">导入 .apk</button></div>`;
+    el.innerHTML = h; return;
+  }
+  h += '<div class="small muted" style="margin-bottom:8px">启动逻辑：不安装到系统，直接由启动器载体加载导入的 APK 并运行。数据目录使用启动器的外部数据目录，模组等页面会自动读写它。</div>';
+  const shown = INSTANCES.filter(it => (it.id || it.pkg) === SELECTED);
+  for(const it of shown){
+    const pkg = it.pkg || "";
+    const key = it.id || pkg || "";
+    const sel = key && key === SELECTED;
+    const initial = esc((it.label || it.fileName || "?").trim().charAt(0) || "?");
+    let status = '<span class="badge ok">载体就绪</span>';
+    if(it.error) status = '<span class="badge bad">解析失败</span>';
+    else if(it.installed) status = it.upToDate ? '<span class="badge ok">已安装</span>' : '<span class="badge warn">已安装旧版本</span>';
+    if(!it.error && !it.installed) status = '<span class="badge ok">载体就绪（未安装）</span>';
+    h += `<div class="card ${sel ? 'sel' : ''}">
+      <div class="mod-head">
+        <div class="mod-avatar mod-avatar-text">${initial}</div>
+        <div class="grow" style="min-width:0">
+          <div class="title">${esc(it.label || it.fileName)} ${status} ${sel ? '<span class="badge ok">当前</span>' : ''}</div>
+          <div class="small muted">包名：${esc(pkg || "未知")}</div>
+          <div class="small muted">版本 ${esc(prettyVersion(it.versionName || "未知"))} ${it.gameVersion ? '（构建 ' + esc(it.gameVersion) + '）' : ''} · ${fmtBytes(it.size)}</div>
+          ${it.installed ? `<div class="small muted">已安装版本 ${esc(prettyVersion(it.installedVersionName || "未知"))}（${esc(it.installedVersionCode)}）</div>` : ''}
+          <div class="mono">${esc(it.fileName)}</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px;justify-content:flex-end">
+        <button class="btn sm danger" onclick="deleteApkInstance('${jsq(it.path)}','${jsq(it.fileName)}')">删除</button>
+      </div>
+    </div>`;
+  }
+  el.innerHTML = h;
+}
+function copyLogs(){
+  const arr = LAST_LOGS || [];
+  if(!arr.length){ toast("没有可复制的日志", true); return; }
+  let text = "";
+  for(const lg of arr){
+    text += "===== " + lg.name + " =====\n" + (lg.text || "") + "\n\n";
+  }
+  callVoid("copyText", text);
+  toast("已复制全部诊断日志");
+}
+function selectedName(){
+  const it = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
+  if(!it) return SELECTED;
+  const name = it.label || it.fileName || it.pkg || SELECTED;
+  const ver = it.gameVersion ? (' · 构建 ' + it.gameVersion) : (it.versionName ? (' · ' + it.versionName) : '');
+  return name + ver;
+}
+function updateLandscapeDock(){
+  const nameEl = document.getElementById("lsCurrentName");
+  const btn = document.getElementById("lsLaunchBtn");
+  if(!nameEl || !btn) return;
+  const list = (INSTANCES || []).filter(x => x.id || x.pkg);
+  const cur = list.find(x => (x.id || x.pkg) === SELECTED);
+  nameEl.textContent = cur ? (cur.label || cur.fileName || cur.id) : (list.length ? "《当前实例》" : "暂无实例");
+  const usable = cur && !cur.error;
+  btn.disabled = !usable;
+  btn.style.opacity = usable ? "1" : ".5";
+}
+function refreshAllTabsForInstance(){
+  const tabs = ["mods", "graphics", "diag", "settings"];
+  for(const n of tabs) TAB_LOADED[tabCacheKey(n)] = false;
+  for(const n of tabs) loadTab(n, true);
+}
+function renderInstancePicker(){
+  const box = document.getElementById("instPickerList");
+  if(!box) return;
+  const list = (INSTANCES || []).filter(x => x.id || x.pkg);
+  if(!list.length){
+    box.innerHTML = '<div class="empty">还没有导入任何 APK 实例</div>';
+    return;
+  }
+  let h = "";
+  for(const it of list){
+    const key = it.id || it.pkg;
+    const sel = key === SELECTED;
+    const name = it.label || it.fileName || key;
+    const sub = (it.pkg || "") + (it.gameVersion ? (" · 构建 " + it.gameVersion) : (it.versionName ? (" · " + it.versionName) : "")) + (it.error ? " · 解析失败" : "");
+    h += `<div class="inst-pick-item ${sel ? 'sel' : ''}" onclick="pickLandscapeInstance('${jsq(key)}')">
+      <div class="inst-pick-avatar">${esc((name.trim().charAt(0) || "?"))}</div>
+      <div class="grow" style="min-width:0"><div class="inst-pick-name">${esc(name)}</div><div class="inst-pick-sub">${esc(sub)}</div></div>
+      ${sel ? '<span class="inst-pick-badge">当前</span>' : ''}
+    </div>`;
+  }
+  box.innerHTML = h;
+}
+function openInstancePicker(){
+  renderInstancePicker();
+  const m = document.getElementById("instPickerMask");
+  if(m) m.classList.add("show");
+}
+function closeInstancePicker(){
+  const m = document.getElementById("instPickerMask");
+  if(m) m.classList.remove("show");
+}
+function pickLandscapeInstance(key){
+  closeInstancePicker();
+  selectInstance(key);
+}
+function launchSelectedInstance(){
+  const cur = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
+  if(!cur){ toast("请先选择实例", true); return; }
+  if(cur.error){ toast("实例解析失败，无法启动", true); return; }
+  launchApkInstance(cur.path);
+}
+function selectInstance(pkg){
+  if(!pkg) return;
+  SELECTED = pkg;
+  callVoid("setSelected", pkg);
+  refreshInfo();
+  updateLandscapeDock();
+  refreshAllTabsForInstance();
+  toast("已选择实例: " + selectedName());
+  if(CURRENT_TAB === "instances") loadInstances();
+}
+function launch(pkg){
+  callVoid("launchApp", pkg);
+  toast("正在启动 " + pkg);
+}
+function launchApkInstance(path){
+  const r = call("launchInstance", path);
+  if(!r.ok){ toast(r.error || "启动失败", true); return; }
+  if(r.action === "launched"){
+    toast("正在启动 " + (r.pkg || ""));
+  }else if(r.action === "carrier"){
+    toast("正在通过启动器载体启动游戏...");
+  }else{
+    toast("已调起系统安装，确认安装完成后会自动启动游戏");
+  }
+}
+async function deleteApkInstance(path, name){
+  if(!await uiConfirm("确定从启动器删除导入的安装包 " + name + " 吗？\n（已安装到系统的游戏不受影响）", "删除")) return;
+  const r = call("deleteApkInstance", path);
+  if(!r.ok){ toast(r.error || "删除失败", true); return; }
+  toast("已删除导入的安装包");
+  loadInstances();
+}
+
+/* ---------- versions ---------- */
+async function loadVersions(){
+  const el = $("#view-versions");
+  loading(el, "扫描安装包...");
+  await sleep(20);
+  const r = call("listVersions");
+  if(!r.ok){ el.innerHTML = '<div class="empty">' + esc(r.error || "加载失败") + '</div>'; return; }
+  let h = '<div class="section-title">在“版本”与“下载”目录中发现的安装包（点击后交给系统确认安装）</div>';
+  const apks = r.apks || [];
+  if(!apks.length) h += '<div class="empty">没有找到安装包</div>';
+  for(const it of apks){
+    const ok = !!it.pkg;
+    h += `<div class="card">
+      <div class="row">
+        <div class="grow">
+          <div class="title">${esc(it.label || it.fileName)}</div>
+          <div class="small muted">包名：${esc(it.pkg || it.error || "未知")} · 版本 ${esc(prettyVersion(it.versionName || "?"))} ${it.gameVersion ? '（构建 ' + esc(it.gameVersion) + '）' : ''}</div>
+          <div class="small muted">${fmtBytes(it.size)} · ${fmtTime(it.mtime)}</div>
+          <div class="mono">${esc(it.path)}</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px;justify-content:flex-end">
+        <button class="btn sm blue" onclick="installApk('${jsq(it.path)}')">安装</button>
+      </div>
+    </div>`;
+  }
+  el.innerHTML = h;
+}
+function installApk(path){
+  callVoid("installApk", path);
+  toast("已请求系统安装，请在弹出的确认框里点安装");
+}
+
+function dataErr(r){
+  let h = '<div class="empty">' + esc(r.error || "加载失败");
+  if(r.code === "NEED_DATA_ACCESS" || r.code === "NEED_ALL_FILES"){
+    h += '<br><br><button class="btn pri" onclick="And.requestDataAccess()">授权数据目录</button> <button class="btn" onclick="switchTab(\'diag\');setTimeout(loadDirDiag,300)">检测数据目录</button>';
+  }
+  return h + '</div>';
+}
+function pathSection(group, title, items){
+  let h = `<div class="path-box"><div class="row"><div class="grow"><b>${esc(title)}</b></div><span class="small muted">留空即默认</span></div>`;
+  for(const it of items){
+    h += `<div class="small muted" style="margin-top:8px">${esc(it.label)} · 默认：<span class="mono">${esc(it.def || "")}</span></div>
+      <div class="path-row">
+        <input class="path-input" data-path-group="${group}" data-key="${it.key}" value="${esc(it.value || "")}" placeholder="${esc(it.def || "")}">
+        <button class="btn sm" onclick="resetPath('${jsq(group)}','${jsq(it.key)}')">恢复默认</button>
+      </div>`;
+  }
+  h += `<button class="btn blue sm block" onclick="savePaths('${jsq(group)}')">保存路径设置</button></div>`;
+  return h;
+}
+function savePaths(group){
+  const data = {};
+  document.querySelectorAll('[data-path-group="' + group + '"]').forEach(el => { data[el.dataset.key] = el.value.trim(); });
+  const r = call("setCustomPaths", SELECTED, JSON.stringify(data));
+  if(!r.ok){ toast(r.error || "保存路径失败", true); return; }
+  toast("路径已保存");
+  if(group === "mods") loadMods();
+  else if(group === "saves") loadSaves();
+  else loadSettings();
+}
+function resetPath(group, key){
+  const el = document.querySelector('[data-path-group="' + group + '"][data-key="' + key + '"]');
+  if(el) el.value = el.placeholder || "";
+  savePaths(group);
+}
+
+let ISO = localStorage.getItem('iso') !== '0';
+function toggleIso(checked){
+  ISO = !!checked;
+  localStorage.setItem('iso', ISO ? '1' : '0');
+  if(CURRENT_TAB === 'mods') loadMods();
+  else if(CURRENT_TAB === 'settings') loadSettings();
+}
+function modAvatar(m){
+  const initial = esc((cleanMcText(m.displayName) || m.fileName || '?').trim().charAt(0) || '?');
+  if(m.icon){
+    return `<img class="mod-avatar" src="${m.icon}" alt="">`;
+  }
+  return `<div class="mod-avatar mod-avatar-text">${initial}</div>`;
+}
+function modBadges(m, extra){
+  let b = '';
+  if(m.enabled === false) b += '<span class="badge warn">已禁用</span>';
+  if(m.enabled !== false && m.gameEnabled === false) b += '<span class="badge warn">游戏内已禁用</span>';
+  if(m.compatible === true) b += '<span class="badge ok">兼容</span>';
+  else if(m.compatible === false) b += '<span class="badge bad">不兼容</span>';
+  if(extra) b += extra;
+  return b;
+}
+function modDetail(m){
+  const desc = cleanMcText(m.description || '').trim();
+  let h = desc ? `<div class="mod-desc">${esc(desc)}</div>` : '<div class="mod-desc muted">该模组没有提供简介。</div>';
+  h += `<div class="mod-extra small muted">
+    <span>作者：${esc(cleanMcText(m.author) || '未知')}</span> · <span>版本：${esc(m.version || '未知')}</span> · <span>类型：${m.java ? '代码模组' : '脚本或内容模组'}</span><br>
+    <span>最低游戏版本：${esc(m.minGameVersion || '未声明')}</span> · <span>当前构建：${esc(m.gameVersion || '未知')}</span> · <span>兼容：${m.compatible === false ? '不兼容' : (m.compatible === true ? '兼容' : '未知')}</span>
+    ${m.main ? `<br><span>入口类：${esc(m.main)}</span>` : ''}
+    ${m.repo ? `<br><span>仓库：${esc(m.repo)}</span>` : ''}
+    <br><span>文件：${esc(m.fileName)}（${fmtBytes(m.size)}）</span>
+  </div>`;
+  return h;
+}
+async function loadMods(){
+  const el = $("#view-mods");
+  if(!SELECTED){ markTabFailed("mods"); el.innerHTML = '<div class="empty">请先在“实例”页选择一个实例</div>'; return; }
+  loading(el, "读取模组信息...");
+  await sleep(20);
+  const r = call("listMods", SELECTED);
+  if(!r.ok){
+    markTabFailed("mods");
+    let h = dataErr(r);
+    const dp = call("debugPaths", SELECTED);
+    if(dp.ok && dp.found && dp.found.length){
+      h += '<div class="card" style="margin-top:12px"><div class="small muted">在 Android/data 中检测到以下像素工厂相关实例：</div>';
+      for(const f of dp.found){
+        const mc = (f.mods || []).length, sc = (f.saves || []).length;
+        h += `<div class="row" style="margin-top:8px"><div class="grow small">${esc(f.pkg)}<br><span class="muted">模组 ${mc} 个 · 存档 ${sc} 个 · 数据目录${f.filesExists ? '存在' : '不存在'}</span></div><button class="btn sm pri" onclick="selectInstance('${jsq(f.pkg)}')">切换到该实例</button></div>`;
+      }
+      h += '</div>';
+    }
+    el.innerHTML = h; return;
+  }
+  const allMods = r.mods || [];
+  const hidden = ISO ? allMods.filter(m => m.compatible === false) : [];
+  const mods = ISO ? allMods.filter(m => m.compatible !== false) : allMods;
+  let h = `<div class="section-title">当前实例 ${esc(selectedName())}</div>`;
+  h += `<div class="row" style="margin-bottom:8px"><div class="grow small muted">当前模组目录：<span class="mono">${esc(r.modsDir)}</span></div><button class="btn sm" onclick="loadTab('mods', true)">刷新</button></div>`;
+  if(hidden.length) h += `<div class="small muted" style="margin-bottom:8px">版本隔离已开启，已隐藏 ${hidden.length} 个不兼容当前版本的模组（可在“设置”中关闭版本隔离）。</div>`;
+  if(!mods.length) h += '<div class="empty">' + (allMods.length ? '当前版本下没有兼容的模组' : '模组目录为空') + '</div>';
+  for(const m of mods){
+    h += `<div class="card mod-card" onclick="this.classList.toggle('open')">
+      <div class="mod-head">
+        ${modAvatar(m)}
+        <div class="grow" style="min-width:0">
+          <div class="title">${esc(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
+          <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · 点按卡片查看详细介绍</div>
+        </div>
+      </div>
+      <div class="mod-details">${modDetail(m)}</div>
+      <div class="row mod-actions" style="margin-top:8px;justify-content:flex-end" onclick="event.stopPropagation()">
+        <button class="btn sm ${m.enabled ? '' : 'pri'}" onclick="toggleMod('${jsq(m.fileName)}', ${m.enabled ? 'false' : 'true'}, '${jsq(m.name || '')}')">${m.enabled ? '禁用' : '启用'}</button>
+        <button class="btn sm danger" onclick="deleteMod('${jsq(m.fileName)}', ${m.enabled ? 'false' : 'true'})">删除</button>
+      </div>
+    </div>`;
+  }
+  h += '<div class="section-title">从导入来源目录导入</div>';
+  const s = call("listSourceMods", SELECTED);
+  if(!s.ok){
+    h += '<div class="empty">' + esc(s.error || "读取来源目录失败") + '</div>';
+  }else{
+    const allSrc = s.mods || [];
+    const hiddenSrc = ISO ? allSrc.filter(m => m.compatible === false) : [];
+    const src = ISO ? allSrc.filter(m => m.compatible !== false) : allSrc;
+    if(hiddenSrc.length) h += `<div class="small muted" style="margin-bottom:8px">版本隔离已隐藏 ${hiddenSrc.length} 个不兼容当前版本的来源模组。</div>`;
+    if(!src.length) h += '<div class="empty">' + (allSrc.length ? '来源目录没有兼容当前版本的模组' : '来源目录没有 .zip / .jar 模组') + '</div>';
+    for(const m of src){
+      h += `<div class="card mod-card" onclick="this.classList.toggle('open')">
+        <div class="mod-head">
+          ${modAvatar(m)}
+          <div class="grow" style="min-width:0">
+            <div class="title">${esc(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
+            <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · 点按卡片查看详细介绍</div>
+          </div>
+          <button class="btn sm blue" onclick="event.stopPropagation();importMod('${jsq(m.path)}')">导入</button>
+        </div>
+        <div class="mod-details">${modDetail(m)}</div>
+      </div>`;
+    }
+  }
+  el.innerHTML = h;
+}
+async function toggleMod(name, enable, modName){
+  const r = call("toggleMod", SELECTED, name, enable, modName || "");
+  if(!r.ok){ toast(r.error || "操作失败", true); return; }
+  toast((enable ? "已启用 " : "已禁用 ") + name);
+  loadMods();
+}
+async function deleteMod(name, disabled){
+  if(!await uiConfirm("确定删除模组 " + name + " 吗？此操作不可恢复。", "删除")) return;
+  const r = call("deleteMod", SELECTED, name, disabled);
+  if(!r.ok){ toast(r.error || "删除失败", true); return; }
+  toast("已删除 " + name);
+  loadMods();
+}
+async function importMod(srcPath){
+  await sleep(10);
+  const r = call("importMod", SELECTED, srcPath);
+  if(!r.ok){ toast(r.error || "导入失败", true); return; }
+  toast("已导入: " + r.fileName + " (" + fmtBytes(r.size) + ")");
+  loadMods();
+}
+
+/* ---------- saves / backups ---------- */
+async function loadSaves(){
+  const el = $("#view-saves");
+  if(!SELECTED){ el.innerHTML = '<div class="empty">请先在“实例”页选择一个实例</div>'; return; }
+  loading(el, "读取存档和备份...");
+  await sleep(20);
+  const r = call("listSaves", SELECTED);
+  const b = call("listBackups");
+  const pathsRes = call("getCustomPaths", SELECTED);
+  const paths = pathsRes.ok ? pathsRes.paths : (r.paths || {});
+  let h = `<div class="section-title">实例 ${esc(selectedName())} 的存档</div>`;
+  h += pathSection("saves", "存档与备份路径设置", [
+    {key:"savesDir", label:"存档目录", value:paths.savesDir, def:paths.defaultSavesDir},
+    {key:"backupDir", label:"备份保存目录", value:paths.backupDir, def:paths.defaultBackupDir}
+  ]);
+  h += `<div class="small muted" style="margin-bottom:8px">提示：游戏存档固定写在实例数据目录的 saves 下；自定义“存档目录”用于管理/备份其它位置的存档，“备份保存目录”可改到任意可写目录。</div>`;
+  if(!r.ok){
+    h += dataErr(r);
+    const dp = call("debugPaths", SELECTED);
+    if(dp.ok && dp.found && dp.found.length){
+      h += '<div class="card"><div class="small muted">在 Android/data 中检测到以下像素工厂相关实例：</div>';
+      for(const f of dp.found){
+        const mc = (f.mods || []).length, sc = (f.saves || []).length;
+        h += `<div class="row" style="margin-top:8px"><div class="grow small">${esc(f.pkg)}<br><span class="muted">模组 ${mc} 个 · 存档 ${sc} 个 · 数据目录${f.filesExists ? '存在' : '不存在'}</span></div><button class="btn sm pri" onclick="selectInstance('${jsq(f.pkg)}');switchTab('saves')">切换到该实例</button></div>`;
+      }
+      h += '</div>';
+    }
+  }
+  else{
+    const saves = r.saves || [];
+    if(!saves.length) h += '<div class="empty">存档目录为空</div>';
+    for(const s of saves){
+      h += `<div class="list-item"><div class="grow"><div class="title">${esc(s.name)}</div><div class="small muted">${fmtBytes(s.size)} · ${fmtTime(s.mtime)}</div></div></div>`;
+    }
+    h += `<div class="mono" style="margin:6px 0 10px">${esc(r.savesDir)}</div>`;
+  }
+  h += `<button class="btn pri block" onclick="doBackup()">一键备份全部数据（存档+模组+地图+设置）</button>`;
+  h += '<div class="section-title">备份列表（保存在上方设置的备份目录）</div>';
+  if(!b.ok) h += '<div class="empty">' + esc(b.error || "读取备份失败") + '</div>';
+  else{
+    const list = b.backups || [];
+    if(!list.length) h += '<div class="empty">还没有备份</div>';
+    for(const x of list){
+      const isThis = x.pkg === SELECTED;
+      h += `<div class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="title">${esc(x.name)}</div>
+            <div class="small muted">所属实例：${esc(x.pkg || "未知")} · ${esc(x.versionName || "")} · ${esc(x.tag || "")} · ${fmtBytes(x.size)} · ${fmtTime(x.mtime)}</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;justify-content:flex-end">
+          <button class="btn sm blue" ${isThis ? '' : 'disabled'} onclick="restoreBackup('${jsq(x.path)}')">恢复到当前实例</button>
+          <button class="btn sm danger" onclick="deleteBackup('${jsq(x.path)}')">删除备份</button>
+        </div>
+      </div>`;
+    }
+  }
+  el.innerHTML = h;
+}
+async function doBackup(){
+  toast("正在备份，请稍候...");
+  await sleep(30);
+  const r = call("backupData", SELECTED);
+  if(!r.ok){ toast(r.error || "备份失败", true); return; }
+  toast("备份完成: " + r.path + " (" + fmtBytes(r.size) + ")");
+  loadSaves();
+}
+async function restoreBackup(path){
+  if(!await uiConfirm("确定把备份恢复到当前实例 " + selectedName() + " 吗？\n当前数据会先自动备份，备份里的文件会覆盖现有文件（不删除备份里没有的文件）。建议先完全退出游戏。", "恢复")) return;
+  toast("正在恢复...");
+  await sleep(30);
+  const r = call("restoreBackup", SELECTED, path);
+  if(!r.ok){ toast(r.error || "恢复失败", true); return; }
+  toast("恢复完成: " + r.restored + " 个文件，旧数据已自动备份");
+  loadSaves();
+}
+async function deleteBackup(path){
+  if(!await uiConfirm("确定删除这个备份吗？", "删除")) return;
+  const r = call("deleteBackup", path);
+  if(!r.ok){ toast(r.error || "删除失败", true); return; }
+  toast("已删除备份");
+  loadSaves();
+}
+
+/* ---------- graphics / performance ---------- */
+const SETTING_DEFS = [
+  {key:"fpscap", label:"最大帧数（帧/秒）", type:"int", min:0, max:245, step:5, note:"240 以上视为不限制"},
+  {key:"uiscale", label:"界面缩放 (%)", type:"int", min:25, max:300, step:25},
+  {key:"screenshake", label:"屏幕抖动", type:"int", min:0, max:8, step:1},
+  {key:"chatopacity", label:"聊天界面不透明度", type:"int", min:0, max:100, step:5},
+  {key:"lasersopacity", label:"电力连接线不透明度", type:"int", min:0, max:100, step:5},
+  {key:"bridgeopacity", label:"桥梁不透明度", type:"int", min:0, max:100, step:5},
+  {key:"bloom", label:"特效泛光", type:"bool"},
+  {key:"effects", label:"粒子特效", type:"bool"},
+  {key:"atmosphere", label:"行星大气层", type:"bool"},
+  {key:"animatedwater", label:"动态液体", type:"bool"},
+  {key:"animatedshields", label:"动态力场", type:"bool"},
+  {key:"showweather", label:"天气效果", type:"bool"},
+  {key:"linear", label:"抗锯齿", type:"bool"},
+  {key:"pixelate", label:"像素画面", type:"bool"},
+  {key:"landscape", label:"锁定横屏", type:"bool"},
+  {key:"destroyedblocks", label:"显示已摧毁建筑", type:"bool"},
+  {key:"blockstatus", label:"显示建筑状态", type:"bool"},
+  {key:"minimap", label:"小地图", type:"bool"},
+  {key:"smoothcamera", label:"平滑镜头", type:"bool"},
+  {key:"position", label:"显示玩家坐标", type:"bool"},
+  {key:"fps", label:"显示帧数和网络延迟", type:"bool"},
+  {key:"playerindicators", label:"玩家指示器", type:"bool"},
+  {key:"indicators", label:"敌人指示器", type:"bool"},
+  {key:"playerchat", label:"显示玩家聊天气泡", type:"bool"},
+  {key:"coreitems", label:"显示核心物资", type:"bool"},
+  {key:"skipcoreanimation", label:"跳过核心发射与着陆动画", type:"bool"},
+  {key:"nh_effectdetail", label:"新视界额外特效细节", type:"bool"},
+  {key:"alwaysshowgravitytrapfields", label:"一直绘制重力井场范围（新视界）", type:"bool"},
+  {key:"nh_alwaysshowgravitytrapfields", label:"一直绘制重力井场范围（新视界）", type:"bool"}
+];
+const SETTING_MAP = {};
+SETTING_DEFS.forEach(d => SETTING_MAP[d.key] = d);
+async function loadGraphics(){
+  const el = $("#view-graphics");
+  if(!SELECTED){ markTabFailed("graphics"); el.innerHTML = '<div class="empty">请先在“实例”页选择一个实例</div>'; return; }
+  loading(el, "读取设置文件...");
+  await sleep(20);
+  const r = call("getSettings", SELECTED);
+  if(!r.ok){ markTabFailed("graphics"); el.innerHTML = dataErr(r); return; }
+  SETTINGS = r;
+  const v = r.values || {};
+  // 只显示游戏“图形”页里的设置项，不把 settings.bin 里的解锁标记等底层键全部倒出来
+  const keys = Object.keys(v).filter(k => !!SETTING_MAP[k]);
+  keys.sort((a, b) => {
+    const ia = SETTING_DEFS.findIndex(d => d.key === a), ib = SETTING_DEFS.findIndex(d => d.key === b);
+    if(ia >= 0 && ib >= 0) return ia - ib;
+    if(ia >= 0) return -1;
+    if(ib >= 0) return 1;
+    return a.localeCompare(b);
+  });
+  let h = `<div class="row"><div class="grow section-title" style="margin-bottom:0">实例 ${esc(selectedName())} · 修改前请完全退出游戏</div><button class="btn sm" onclick="loadTab('graphics', true)">刷新</button></div>`;
+  h += `<div class="small muted" style="margin-bottom:8px">设置文件：${esc(r.settingsFile)} ${r.exists ? '' : '（不存在，将按默认值新建）'}</div>`;
+  h += `<div class="small muted" style="margin-bottom:8px">这里的项目与游戏“图形”设置自动对应：设置文件里新增的开关/数值会出现在这里，删除的项目也会相应消失。</div>`;
+  h += `<div class="preset-row">
+    <button class="btn pri" onclick="applyPreset('smooth')">流畅优先</button>
+    <button class="btn blue" onclick="applyPreset('balanced')">均衡</button>
+    <button class="btn" onclick="applyPreset('default')">原版默认</button>
+  </div>`;
+  for(const k of keys){
+    const val = v[k];
+    const def = SETTING_MAP[k] || {key:k, label:"配置项：" + k, note:""};
+    if(typeof val === "boolean"){
+      h += `<div class="settings-row">
+        <div class="lbl">${esc(def.label)}<div class="small muted">${esc(def.note || (SETTING_MAP[k] ? "" : "游戏或模组自定义开关"))}</div></div>
+        <label class="switch"><input type="checkbox" data-key="${esc(k)}" data-type="bool" ${val ? 'checked' : ''}><span class="slider"></span></label>
+      </div>`;
+    }else if(typeof val === "number"){
+      const isFloat = !Number.isInteger(val);
+      const min = def.min !== undefined ? def.min : "";
+      const max = def.max !== undefined ? def.max : "";
+      const step = def.step !== undefined ? def.step : (isFloat ? "any" : 1);
+      h += `<div class="settings-row">
+        <div class="lbl">${esc(def.label)}<div class="small muted">${esc(def.note || (SETTING_MAP[k] ? "" : "游戏或模组自定义数值"))}</div></div>
+        <input type="number" data-key="${esc(k)}" data-type="${isFloat ? 'float' : 'int'}" ${min !== "" ? 'min="' + min + '"' : ''} ${max !== "" ? 'max="' + max + '"' : ''} step="${step}" value="${esc(val)}">
+      </div>`;
+    }
+  }
+  h += '<button class="btn pri block" onclick="saveGraphics()">保存自定义设置</button>';
+  h += '<div class="small muted" style="margin-top:8px">说明：这些设置会直接写入游戏数据目录的设置文件，修改后重启游戏生效；游戏运行中修改可能被游戏内存里的旧值覆盖。</div>';
+  el.innerHTML = h;
+}
+async function applyPreset(preset){
+  if(!await uiConfirm("应用预设会直接改写当前实例的设置文件，建议先退出游戏并做好备份。继续吗？", "应用")) return;
+  toast("正在应用预设...");
+  await sleep(30);
+  const r = call("applyPreset", SELECTED, preset);
+  if(!r.ok){ toast(r.error || "应用失败", true); return; }
+  toast("已应用预设并写入设置文件");
+  loadGraphics();
+}
+async function saveGraphics(){
+  const obj = {};
+  document.querySelectorAll("#view-graphics [data-key]").forEach(el => {
+    const key = el.dataset.key;
+    if(el.type === "checkbox") obj[key] = el.checked;
+    else{
+      const n = parseFloat(el.value);
+      if(!isNaN(n)) obj[key] = el.dataset.type === "int" ? Math.round(n) : n;
+    }
+  });
+  await sleep(10);
+  const r = call("setSettings", SELECTED, JSON.stringify(obj));
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  toast("已保存到设置文件");
+  loadGraphics();
+}
+
+/* ---------- settings ---------- */
+function toggleCarrierFast(on){
+  if(!SELECTED){ toast("请先在“实例”页选择实例", true); return; }
+  const r = call("setSettings", SELECTED, JSON.stringify({carrier_fast: !!on}));
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  toast(on ? "极致性能渲染已开启，重启游戏后生效" : "极致性能渲染已关闭，重启游戏后生效");
+  loadSettings();
+}
+function toggleBigCore(on){
+  if(!SELECTED){ toast("请先在“实例”页选择实例", true); return; }
+  const r = call("setSettings", SELECTED, JSON.stringify({rust_bigcore: !!on}));
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  toast(on ? "双大核模式已开启，重启游戏后生效" : "双大核模式已关闭，重启游戏后生效");
+  loadSettings();
+}
+function toggleSafeMode(on){
+  const r = call("setSafeMode", !!on);
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  toast(on ? "安全模式已开启：下次启动不注入覆盖包" : "安全模式已关闭：下次启动恢复覆盖包注入");
+  refreshInfo();
+  loadSettings();
+}
+function toggleOvrPart(bit, on){
+  let cur = (INFO.ovrMask === undefined || INFO.ovrMask === null) ? 7 : (INFO.ovrMask | 0);
+  const next = on ? (cur | bit) : (cur & ~bit);
+  const r = call("setOvrMask", next);
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  INFO.ovrMask = next;
+  toast("覆盖层设置已保存，重启游戏后生效");
+  loadSettings();
+}
+function toggleGlCache(on){
+  const r = call("setGlCache", !!on);
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  toast(on ? "GLES 状态缓存已开启，重启游戏后生效" : "GLES 状态缓存已关闭，重启游戏后生效");
+  refreshInfo();
+  loadSettings();
+}
+async function openAspectPicker(){
+  const cur = INFO.aspectRatio || "16:9";
+  const v = await uiChoose("游戏画面比例", [
+    {label: "跟随屏幕", value: "screen", active: cur === "screen"},
+    {label: "16:9", value: "16:9", active: cur === "16:9"}
+  ]);
+  if(v == null) return;
+  const r = call("setAspectRatio", v);
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  INFO.aspectRatio = v;
+  toast("游戏画面比例已设置为 " + (v === "16:9" ? "16:9" : "跟随屏幕") + "，重启游戏后生效");
+  loadSettings();
+}
+async function openResScalePicker(){
+  const rs = Math.round((parseFloat(INFO.resScale || 1) || 1) * 100);
+  const opts = [100, 85, 75, 60, 50];
+  const v = await uiChoose("渲染分辨率缩放", opts.map(n => ({label: n + "%", value: String(n / 100), active: n === rs})));
+  if(v == null) return;
+  setResScale(v);
+}
+function setResScale(v){
+  const r = call("setResScale", String(v));
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  INFO.resScale = parseFloat(v);
+  toast("渲染分辨率已设置为 " + Math.round(parseFloat(v) * 100) + "%，重启游戏后生效");
+  loadSettings();
+}
+async function resetDataAuth(){
+  if(!await uiConfirm("确定取消数据目录授权吗？取消后需要重新授权才能读取模组和存档。", "取消授权")) return;
+  call("clearDataAccess");
+  refreshInfo();
+  loadSettings();
+}
+async function loadSettings(){
+  const el = $("#view-settings");
+  loading(el, "读取设置...");
+  await sleep(20);
+  refreshInfo();
+  let h = '<div class="section-title">权限与授权</div>';
+  h += `<div class="card">
+    <div class="row"><div class="grow"><b>所有文件访问</b><div class="small muted">${INFO.storageOk ? '已开启' : '未开启（管理安装包、公共目录备份需要）'}</div></div><button class="btn sm ${INFO.storageOk ? '' : 'pri'}" onclick="And.requestStorage()">${INFO.storageOk ? '重新设置' : '去开启'}</button></div>
+    <div class="row" style="margin-top:12px"><div class="grow"><b>安装未知应用</b><div class="small muted">${INFO.installOk ? '已开启' : '未开启（在启动器内安装安装包需要）'}</div></div><button class="btn sm ${INFO.installOk ? '' : 'pri'}" onclick="And.requestInstallPermission()">${INFO.installOk ? '重新设置' : '去开启'}</button></div>
+    <div class="row" style="margin-top:12px"><div class="grow"><b>数据目录访问</b><div class="small muted">${DATA_AUTH ? (DATA_COVERS ? '已授权，可读写当前实例的 Android/data 数据' : '已授权，但当前授权目录没有覆盖所选实例的数据目录，请重新授权') : '未授权（读取 Android/data 下的模组、存档、设置需要）'}</div></div>
+      <div class="actions"><button class="btn sm pri" onclick="And.requestDataAccess()">${DATA_AUTH ? '重新授权' : '授权数据目录'}</button>${DATA_AUTH ? '<button class="btn sm danger" onclick="resetDataAuth()">取消授权</button>' : ''}</div>
+    </div>
+    ${DATA_AUTH && DATA_ROOT ? `<div class="small mono" style="margin-top:8px">当前授权根目录：${esc(DATA_ROOT)}</div>` : ''}
+    <div class="small muted" style="margin-top:8px">授权提示：点“授权数据目录”后，系统选择器请停在内部存储的 <b>Android</b> 这一层（能看到 data、obb）直接点“使用此文件夹”，不要进入 mods 子文件夹。</div>
+  </div>`;
+  h += '<div class="row"><div class="grow section-title" style="margin-bottom:0">启动器设置</div><button class="btn sm" onclick="loadTab(\'settings\', true)">刷新</button></div>';
+  h += `<div class="card iso-box"><label class="row">
+    <input type="checkbox" ${ISO ? 'checked' : ''} onchange="toggleIso(this.checked)">
+    <div class="grow"><b>版本隔离</b><div class="small muted">只显示兼容当前实例构建号的模组（模组最低游戏版本 ≤ 当前构建）；关闭后显示全部模组。</div></div>
+  </label></div>`;
+  let bigcore = false;
+  let carrierFast = false;
+  if(SELECTED){
+    const sr = call("getSettings", SELECTED);
+    bigcore = !!(sr.ok && sr.values && sr.values.rust_bigcore);
+    carrierFast = !!(sr.ok && sr.values && sr.values.carrier_fast);
+  }
+  h += `<div class="card iso-box"><label class="row">
+    <input type="checkbox" ${carrierFast ? 'checked' : ''} onchange="toggleCarrierFast(this.checked)">
+    <div class="grow"><b>极致性能渲染（关闭阴影/光照/黑暗/Bloom）</b><div class="small muted">通过载体覆盖对应版本的 Renderer：跳过阴影、光照、黑暗、Bloom 全屏后期通道，减少 GPU 负担；画面会变亮、没有墙体阴影。支持 135.2 / 146 / 153 / 160.7 载体，需要重新启动游戏。</div></div>
+  </label></div>`;
+  h += `<div class="card iso-box"><label class="row">
+    <input type="checkbox" ${bigcore ? 'checked' : ''} onchange="toggleBigCore(this.checked)">
+    <div class="grow"><b>双大核模式（游戏加速）</b><div class="small muted">载体原生库把游戏的 GLThread/main 线程绑定到本机最高频的大核簇，减少调度到小核；所有 APK 通用，需要重新启动游戏生效，Rust 加速版仍保留其原有绑定逻辑。</div></div>
+  </label></div>`;
+  const sm = !!INFO.safeMode;
+  h += `<div class="card iso-box"><label class="row">
+    <input type="checkbox" ${sm ? 'checked' : ''} onchange="toggleSafeMode(this.checked)">
+    <div class="grow"><b>载体安全模式（不注入渲染覆盖包）</b><div class="small muted">开启后载体只加载原 APK 的 dex / 资源 / 原生库，完全不注入 Renderer / AndroidGL20 / SpriteBatch 覆盖，适合排查兼容问题或运行改版 APK；重启游戏生效。</div></div>
+  </label></div>`;
+  const mask = (INFO.ovrMask === undefined || INFO.ovrMask === null) ? 7 : (INFO.ovrMask | 0);
+  h += `<div class="card iso-box"><div class="small muted" style="margin-bottom:6px">覆盖层精细开关（需先关闭上方“载体安全模式”才生效；用于逐层排查黑屏）</div>
+    <label class="row"><input type="checkbox" ${(mask & 1) ? 'checked' : ''} onchange="toggleOvrPart(1, this.checked)"><div class="grow"><b>渲染器覆盖 Renderer</b><div class="small muted">阴影/光照/黑暗/Bloom 跳过着色与 FrameStats 帧统计</div></div></label>
+    <label class="row" style="margin-top:8px"><input type="checkbox" ${(mask & 2) ? 'checked' : ''} onchange="toggleOvrPart(2, this.checked)"><div class="grow"><b>GLES 包装层 AndroidGL20</b><div class="small muted">GLES 状态缓存调用 hook（还需打开下方 GLES 状态缓存开关）</div></div></label>
+    <label class="row" style="margin-top:8px"><input type="checkbox" ${(mask & 4) ? 'checked' : ''} onchange="toggleOvrPart(4, this.checked)"><div class="grow"><b>批处理排序 SpriteBatch</b><div class="small muted">已排序请求的 O(n) 快速路径</div></div></label>
+  </div>`;
+  const gc = INFO.glCache !== false;
+  h += `<div class="card iso-box"><label class="row">
+    <input type="checkbox" ${gc ? 'checked' : ''} onchange="toggleGlCache(this.checked)">
+    <div class="grow"><b>GLES 状态缓存（自研渲染层）</b><div class="small muted">覆盖 AndroidGL20，在每次 GL 调用前缓存并跳过重复的纹理/缓冲/FBO/Shader/混合/视口/裁剪状态调用，减少 JNI 开销；每帧和暂停时自动清空，兼容模组与自定义 GLSL。若遇到画面异常可关闭后重启游戏。</div></div>
+  </label></div>`;
+  const rs = Math.round((parseFloat(INFO.resScale || 1) || 1) * 100);
+  const ar = INFO.aspectRatio || "16:9";
+  h += `<div class="card iso-box"><div class="row"><div class="grow"><b>游戏画面比例</b><div class="small muted">16:9 时游戏画面按 16:9 居中显示并保留黑边，不拉伸变形；跟随屏幕则铺满整屏。重启游戏后生效。</div></div>
+    <button class="btn sm choice-btn" onclick="openAspectPicker()"><span>${ar === "screen" ? "跟随屏幕" : "16:9"}</span><span>▾</span></button></div></div>`;
+  h += `<div class="card iso-box"><div class="row"><div class="grow"><b>渲染分辨率缩放</b><div class="small muted">通过降低 GL 表面缓冲分辨率并由系统拉伸显示，减少 GPU 填充压力；模组与 GLSL 着色器保持兼容。重启游戏后生效。</div></div>
+    <button class="btn sm choice-btn" onclick="openResScalePicker()"><span>${rs}%</span><span>▾</span></button></div></div>`;
+  const pathsRes = call("getCustomPaths", SELECTED || "");
+  const paths = (pathsRes.ok && pathsRes.paths) ? pathsRes.paths : {};
+  if(SELECTED){
+    h += pathSection("settings", "自定义路径", [
+      {key:"modsDir", label:"模组目录", value:paths.modsDir, def:paths.defaultModsDir},
+      {key:"modSourceDir", label:"导入来源目录", value:paths.modSourceDir, def:paths.defaultModSourceDir},
+      {key:"savesDir", label:"存档目录", value:paths.savesDir, def:paths.defaultSavesDir},
+      {key:"backupDir", label:"备份保存目录", value:paths.backupDir, def:paths.defaultBackupDir}
+    ]);
+  }else{
+    h += '<div class="card small muted">请先在“实例”页选择一个实例，再设置模组/存档路径。</div>';
+  }
+  h += '<div class="section-title">外观</div>';
+  h += `<div class="card"><div class="row"><div class="grow"><b>自定义背景</b><div class="small muted">选择一张图片作为启动器背景，按居中裁切显示并保持原始比例不拉伸；竖版图片只显示中间部分，不会压缩变形。</div></div>
+    <div class="actions"><button class="btn sm blue" onclick="pickBackground()">选择背景图</button><button class="btn sm danger" onclick="clearBackground()">恢复默认</button></div></div></div>`;
+  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 8.7</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
+  el.innerHTML = h;
+}
+
+/* ---------- diagnostics ---------- */
+async function loadDiag(){
+  const el = $("#view-diag");
+  loading(el, "读取设备与数据信息...");
+  await sleep(20);
+  const stats = call("deviceStats");
+  let h = '<div class="row"><div class="grow section-title" style="margin-bottom:0">设备信息</div><button class="btn sm" onclick="loadTab(\'diag\', true)">刷新</button></div><div class="card">';
+  h += `<div>型号: ${esc(INFO.model || "")}</div><div>系统: 安卓 ${esc(INFO.android || "")}（接口级别 ${esc(INFO.sdk)}）</div>`;
+  if(stats.ok){
+    h += `<div>内存: 可用 ${fmtBytes(stats.memAvail)} / 总共 ${fmtBytes(stats.memTotal)} ${stats.lowMemory ? '<span class="badge bad">系统低内存</span>' : ''}</div>`;
+    h += `<div>存储: 可用 ${fmtBytes(stats.storageFree)} / 总共 ${fmtBytes(stats.storageTotal)}</div>`;
+    h += `<div>屏幕: ${stats.width}×${stats.height} @ ${stats.density}</div>`;
+  }
+  h += '</div>';
+  if(!SELECTED){
+    markTabFailed("diag");
+    h += '<div class="empty">没有选中实例，选择后可查看实例数据和崩溃日志</div>';
+    el.innerHTML = h; return;
+  }
+  const usage = call("dataUsage", SELECTED);
+  if(usage.ok){
+    h += `<div class="section-title">实例 ${esc(selectedName())} 数据占用</div><div class="card">`;
+    h += `<div>总计: ${fmtBytes(usage.total)}</div>`;
+    const p = usage.parts || {};
+    for(const k of Object.keys(p)){
+      if(p[k] > 0) h += `<div class="small">${esc(partName(k))}: ${fmtBytes(p[k])}</div>`;
+    }
+    h += `<div class="row" style="margin-top:8px"><button class="btn sm danger" onclick="cleanCache()">清理缓存</button></div></div>`;
+  }else{
+    h += `<div class="card small muted">${esc(usage.error || "")}</div>`;
+  }
+  const logs = call("getCrashLogs", SELECTED);
+  LAST_LOGS = (logs.ok && logs.logs) ? logs.logs : [];
+  if(LAST_LOGS.length){
+    h += '<div class="section-title">崩溃日志</div><div class="row" style="gap:8px;margin-bottom:8px"><button class="btn sm blue" onclick="copyLogs()">复制全部载体/崩溃日志</button></div>';
+  }else{
+    h += '<div class="section-title">崩溃日志</div>';
+  }
+  if(!logs.ok){
+    h += `<div class="card small muted">${esc(logs.error || "读取失败")}</div>`;
+  }else{
+    const arr = logs.logs || [];
+    const perfLog = arr.find(lg => lg.name === "载体性能探针日志");
+    if(perfLog && perfLog.text){
+      const lines = perfLog.text.split("\n");
+      let hdr = "", render = "", glc = "", lastEvent = "";
+      for(const ln of lines){
+        if(ln.startsWith("# carrier=")) hdr = ln.replace(/^#\s*/, "");
+        else if(ln.trim().startsWith("render:")) render = ln.trim();
+        else if(ln.trim().startsWith("glcache:")) glc = ln.trim();
+        else if(ln.startsWith("# event ")) lastEvent = ln.replace(/^#\s*/, "");
+      }
+      h += `<div class="section-title">载体性能摘要</div><div class="card">`;
+      if(hdr) h += `<div class="small mono">${esc(hdr)}</div>`;
+      if(render) h += `<div class="small mono">${esc(render)}</div>`;
+      if(glc) h += `<div class="small mono">${esc(glc)}</div>`;
+      if(lastEvent) h += `<div class="small muted">${esc(lastEvent)}</div>`;
+      if(!hdr && !render && !glc && !lastEvent) h += '<div class="small muted">性能日志为空</div>';
+      h += '</div>';
+    }
+    if(!arr.length) h += '<div class="card small muted">没有崩溃日志</div>';
+    for(const lg of arr){
+      h += `<div class="card"><div class="row"><div class="grow"><div class="title">${esc(lg.name)}</div><div class="small muted">${fmtBytes(lg.size)} · ${fmtTime(lg.mtime)}</div></div></div><pre class="log">${esc(lg.text)}</pre></div>`;
+    }
+  }
+  h += `<div class="section-title">数据目录诊断</div><div class="card"><button class="btn blue" onclick="loadDirDiag()">扫描游戏数据目录</button><pre class="log" id="dirDiag">点上方按钮开始扫描</pre></div>`;
+  h += `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn blue" onclick="doReport()">生成诊断报告</button>
+      <button class="btn" onclick="And.requestStorage()">所有文件权限</button>
+      <button class="btn" onclick="And.requestInstallPermission()">安装未知应用权限</button>
+      <button class="btn" onclick="callVoid('copyText', document.getElementById('reportText').innerText || '')">复制报告</button>
+    </div>
+    <div class="section-title">最近报告</div>
+    <div class="card"><pre class="log" id="reportText">尚未生成</pre></div>`;
+  el.innerHTML = h;
+}
+async function cleanCache(){
+  if(!await uiConfirm("只清理缓存目录（不动存档、模组和设置），继续吗？", "清理")) return;
+  const r = call("cleanCache", SELECTED);
+  if(!r.ok){ toast(r.error || "清理失败", true); return; }
+  toast("已清理缓存，释放 " + fmtBytes(r.freed));
+  loadDiag();
+}
+async function loadDirDiag(){
+  const el = document.getElementById('dirDiag');
+  if(el) el.textContent = '扫描中...';
+  toast('正在扫描数据目录...');
+  await sleep(20);
+  const pkg = SELECTED || '';
+  const r = call('debugPaths', pkg);
+  if(!r.ok){ if(el) el.textContent = r.error || '扫描失败'; return; }
+  const lines = [];
+  lines.push('授权状态: ' + (r.authorized ? '已授权' : '未授权'));
+  lines.push('授权根目录: ' + (r.treeRoot || '(空)'));
+  lines.push('授权文档编号: ' + (r.treeDocId || '(空)'));
+  lines.push('外部存储根: ' + (r.extRoot || ''));
+  lines.push('Android 下: ' + ((r.androidList || []).join('  ')));
+  lines.push('Android/data 下: ' + ((r.dataList || []).join('  ')));
+  lines.push('');
+  lines.push('检测到相关应用数据目录:');
+  for(const f of (r.found || [])){
+    lines.push('  包名 ' + f.pkg + ' | 数据目录存在=' + f.filesExists);
+    lines.push('    模组: ' + ((f.mods || []).join('  ') || '(空)'));
+    lines.push('    存档: ' + ((f.saves || []).join('  ') || '(空)'));
+  }
+  lines.push('');
+  lines.push('候选路径:');
+  for(const c of (r.candidates || [])){
+    lines.push('  ' + c.path + ' | 存在=' + c.exists + ' | 目录=' + c.dir + ' | 内容: ' + ((c.entries || []).join('  ') || '(空)'));
+  }
+  if(el) el.textContent = lines.join('\n');
+}
+
+async function doReport(){
+  toast("正在生成报告...");
+  await sleep(20);
+  const r = call("generateReport", SELECTED);
+  if(!r.ok){ toast(r.error || "生成失败", true); return; }
+  const el = document.getElementById("reportText");
+  if(el) el.textContent = r.text || "";
+  toast("报告已保存: " + r.path);
+}
+
+/* ---------- lifecycle ---------- */
+window.__onResume = function(){
+  call("syncCarrierData");
+  call("checkPendingLaunch");
+  refreshInfo();
+  updateLandscapeDock();
+  if(CURRENT_TAB === "instances") loadInstances();
+  else loadTab(CURRENT_TAB, false);
+};
+window.__onBack = function(){
+  if(CURRENT_TAB !== "instances"){ switchTab("instances"); return true; }
+  return false;
+};
+
+(function(){
+  const topEl = document.querySelector(".top");
+  if(topEl){
+    topEl.addEventListener("touchmove", function(e){
+      e.preventDefault();
+    }, {passive:false});
+  }
+})();
+(async function init(){
+  document.body.dataset.tab = CURRENT_TAB;
+  document.documentElement.dataset.tab = CURRENT_TAB;
+  call("syncCarrierData");
+  call("checkPendingLaunch");
+  refreshInfo();
+  if(!INFO.storageOk){
+    loadInstances();
+    return;
+  }
+  loadInstances();
+})();
+</script>
+</body>
+</html>

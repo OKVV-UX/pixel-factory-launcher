@@ -1,0 +1,11 @@
+Rust JNI 模块说明
+==================
+lib.rs 编译为 libmindustry_rust.so，被 135.2 游戏 APK 内的 mindustry.RustBridge 加载。
+当前实现：nativeSleepNanos(J) 精确帧限速（老版本 135.2 的 fpscap 使用 Java Thread.sleep，
+在剩余等待 <2ms 时容易睡过头错过一次垂直同步，从 60 掉到 30；Rust 版直接在剩余 <2ms 时
+不睡、交给 Android 的 vsync 控制，剩余 >2ms 时先睡再自旋最后 1ms），以及 nativeVersion()。
+编译：
+  export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo PATH=/tmp/cargo/bin:$PATH
+  rustup target add aarch64-linux-android
+  cargo build --release --target aarch64-linux-android
+（需要可用的 Android clang 链接器，见 .cargo/config.toml 的 linker 路径）

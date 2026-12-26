@@ -1,0 +1,241 @@
+# 像素工厂启动器（Mindustry 载体启动器）
+
+一个**不需要把游戏安装到系统**的 Mindustry Android 启动器：导入未安装的 `.apk` 后，由启动器的 `:game` 进程直接注入目标 APK 的 dex、assets 与 native 库并启动游戏的 `AndroidLauncher`。每个导入的 APK 拥有独立实例与数据槽位，模组、存档、`settings.bin` 互不覆盖；内置自研性能优化与完整中文界面。
+
+- 包名：`com.dsh.mindustrylauncher`
+- 当前版本：**8.7**（versionCode 84）
+- 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
+- 发布产物：`release/像素工厂启动器-8.7.apk`
+- 游戏截图（60 FPS 实测，Adreno 613）：
+
+  ![游戏运行截图](docs/screenshot-game.jpg)
+
+> ⚠️ 本启动器不包含 Mindustry 游戏本体，也不提供游戏 APK 下载。请使用你自己合法持有的游戏 APK。与 Mindustry 官方（Anuke）无关。
+
+---
+
+## 目录
+
+- [功能特性](#功能特性)
+- [工作原理](#工作原理)
+- [自研性能优化](#自研性能优化)
+- [使用步骤](#使用步骤)
+- [模组说明](#模组说明)
+- [目录结构](#目录结构)
+- [构建说明](#构建说明)
+- [兼容性与测试环境](#兼容性与测试环境)
+- [常见问题 / 排障](#常见问题--排障)
+- [更新记录](#更新记录)
+- [免责声明与许可](#免责声明与许可)
+
+---
+
+## 功能特性
+
+全中文界面、固定横屏，左侧固定导航、右侧独立滚动；五个标签页：**实例 / 模组 / 图形 / 诊断 / 设置**（早期版本的“版本”“存档/备份”标签已移除）。
+
+### 实例
+- 导入 `.apk` 安装包，由启动器直接以载体方式运行，不需要系统安装游戏。
+- 实例 ID 为 `inst-<文件名 sha1 前 16 位>`，每个实例有独立数据槽位（`carrier_slots/<id>`），同包名不同版本（135.2 / 146 / 153 / 160.7 等同为 `io.anuke.mindustry`）也能各自隔离，模组、存档、`settings.bin` 与载体缓存互不覆盖。
+- 实例详情显示真实包名、版本、构建号、是否已安装、安装包大小。
+- 右下角“当前实例”弹窗切换实例（自定义深色弹窗，非原生下拉框），切换后其余四页立即刷新一次。
+- “当前实例 + 启动”仅实例页显示；实例页只显示当前实例详情，卡片仅保留“删除”。
+- 实例页固定不滚动，其他页面独立纵向滚动，无 WebView 回弹。
+
+### 模组
+- 读取模组头像、完整元数据：名称、作者、版本、类型（代码模组 / 脚本或内容模组）、最低游戏版本、当前构建、兼容性、入口类 `main`、仓库地址、文件名与大小；卡片默认折叠，点击展开。
+- 支持 `.zip` / `.jar` / 目录形式；支持 `mod.json` / `mod.hjson` / `plugin.json`、`icon.png`、`minGameVersion`。
+- Java / 代码模组识别：包含 `.class`、`classes.dex` 或声明 `main` 的模组识别为“代码模组”。
+- 版本隔离（默认开启）：只显示“模组最低游戏版本 ≤ 当前实例构建号”的模组，可按需关闭。
+- 启用/禁用（读写实例 `settings.bin` 的 `mod-<name>-enabled` 与 `mods-disabled`）、删除、从导入来源目录导入。
+- 清理 Mindustry 颜色标记（`[#000FF]`、`[green]` 等），统一纯白显示。
+- 导入来源目录默认 `/sdcard/像素工厂/启动器/mods`（存在时；否则回退 `/sdcard/像素工厂/模组`），导入为复制到实例私有槽位，不会移动/删除来源目录里的原始文件。
+
+### 图形
+- 只显示游戏内“图形”菜单对应的设置项（白名单），动态跟随 `settings.bin` 增删；未知自定义键也能显示并保持原类型保存。
+- 提供“流畅优先 / 均衡 / 原版默认”预设；流畅优先会联动开启载体极致性能渲染。
+- 支持通过游戏设置键 `rust_bigcore` 与载体双大核开关配合。
+
+### 诊断
+- 设备信息、数据占用、性能摘要（真实 FPS、平均/最大帧时间、卡顿帧数、glcache 命中率、生命周期）。
+- 查看载体日志、游戏崩溃日志、`carrier_error.txt`、`carrier_perf.log`；一键复制全部日志、生成完整诊断报告。
+- 数据目录诊断、实例与模组列表诊断。
+
+### 设置
+- 权限状态与快捷入口（所有文件访问、安装未知应用、数据目录授权）。
+- 自定义路径：模组目录、导入来源目录、存档目录、备份保存目录。
+- 固定横屏（已移除竖屏与横屏开关）。
+- 版本隔离开关。
+- 极致性能渲染（Renderer 覆盖，跳过阴影/光照/黑暗/Bloom 全屏后期通道）。
+- 双大核模式（把渲染/逻辑线程绑定到最高频大核）。
+- 载体安全模式（不注入任何覆盖层，按原 APK 运行）。
+- 覆盖层分层开关：Renderer / AndroidGL20 / SpriteBatch 可独立开关。
+- GLES 状态缓存开关。
+- 渲染分辨率缩放（100% / 85% / 75% / 60% / 50%）。
+- 游戏画面比例：16:9（默认）或跟随屏幕，保持比例不拉伸，黑边填充。
+- 自定义背景：从相册/图片选择器选图，居中裁切（`background-size: cover`）、不拉伸，持久保存，可恢复默认。
+- 所有确认弹窗、选择器、Toast 均为启动器自定义深色样式，不使用系统原生 `confirm` / `select` / Toast（页面不可用时才回退系统 Toast）。
+
+---
+
+## 工作原理
+
+1. **载体启动**（`CarrierActivity`，运行在 `:game` 进程）
+   - 读取导入的 APK，使用 `DexClassLoader` 加载目标 APK 的 `classes.dex`。
+   - 解压目标 APK 对应 ABI 的 `.so`（`arm64-v8a` / `armeabi-v7a`）并 `System.load`；反射设置 `arc.util.SharedLibraryLoader.setLoaded(name)` 避免重复加载。
+   - 通过 `AssetManager.addAssetPath` 挂载目标 APK 的 assets。
+   - 反射启动 `mindustry.android.AndroidLauncher`（可指定目标类）。
+2. **实例隔离**
+   - 每个实例 ID 对应 `filesDir/carrier_slots/<safeId>` 数据槽位，同时映射目标包名的存档、`settings.bin`、`mods` 等目录。
+   - 146 / 153 / 160.7 虽然包名同为 `io.anuke.mindustry`，仍按实例槽位隔离。
+3. **覆盖层注入**（可选）
+   - `assets/carrier/` 内按游戏构建号提供三个独立覆盖包：`override_{135,146,153,160}_{renderer,gl20,batch}.zip`，各自为精简的 `classes.dex`，启动时按构建号选择注入。
+   - `ovr_mask` 位掩码控制三层（1=Renderer，2=GL20，4=SpriteBatch）；安全模式不注入任何覆盖层。
+4. **模组隔离**
+   - 每个实例的模组目录为 `<slot>/mods`；导入模组时复制到该目录，原始来源目录保持不变。
+   - 模组启用状态写入目标 `settings.bin`，不修改来源 zip。
+
+---
+
+## 自研性能优化
+
+1. **Renderer 覆盖（135.2 / 146 / 153 / 160.7）**
+   - 极致性能渲染（`carrier_fast`）开启时跳过阴影、光照、黑暗、Bloom 四个全屏后期通道。
+   - 在帧首/帧尾插入 `FrameStats`，统计真实渲染 FPS、平均/最大帧时间与卡顿帧数，供诊断页读取。
+2. **AndroidGL20 覆盖 + GLES 状态缓存（GLCache）**
+   - 缓存并跳过重复的纹理 / FBO / Renderbuffer / Shader / `glEnable` / `glDisable` / 混合 / 视口 / 裁剪 / 深度 / 颜色 / 清屏等状态调用。
+   - 缓冲绑定不做跳过（避免 GLES3 VAO 的 `ELEMENT_ARRAY_BUFFER` 状态错乱）；`glActiveTexture` 始终真实执行；暂停恢复时安全处理纹理单元。
+3. **SpriteBatch 覆盖**
+   - 批处理排序前先做 O(n) 有序检测，已排序时跳过排序；153/160 使用快速复制到 copy 缓冲。
+4. **载体级功能**
+   - **渲染分辨率缩放**：100/85/75/60/50%，通过 `SurfaceHolder.setFixedSize` + 系统拉伸实现，兼容模组 GLSL，不破坏游戏内逻辑分辨率。
+   - **双大核原生库 `libcarrier_opt.so`**：纯 syscall 无 libc 依赖，读取 `/sys/devices/system/cpu/cpu*/cpufreq` 检测最高频大核，把 GLThread / main / RenderThread 绑定到大核并提升调度优先级。
+   - **16:9 画面比例**：把目标游戏 `GLSurfaceView` 布局为居中 16:9 区域，背景黑色填充，保持比例不拉伸；切换“跟随屏幕”后铺满。
+   - **Rust 精确帧限速**（`rust-src/`）：`libmindustry_rust.so` 供 135.2 游戏内 `mindustry.RustBridge` 使用；老版本 135.2 的 `fpscap` 使用 `Thread.sleep`，剩余等待小于 2ms 时容易睡过头导致 60→30 掉帧，Rust 版在剩余 <2ms 时不睡、交给 Android vsync，剩余 >2ms 时先睡再自旋最后 1ms；同时修复 `RustBridge.loaded` 被重置的问题。
+   - 宿主声明 `largeHeap`、`isGame`、`appCategory=game`。
+5. **安全与回退**
+   - 安全模式：不注入任何覆盖包，仅按原 APK 运行。
+   - 覆盖层分层开关：Renderer / AndroidGL20 / SpriteBatch 可独立开关。
+   - GLES 状态缓存独立开关。
+   - 覆盖层导致 Java 崩溃时，下次打开启动器自动切回安全模式并关闭 GLES 缓存。
+
+---
+
+## 使用步骤
+
+1. 安装 `release/像素工厂启动器-8.7.apk`（首次安装需允许安装未知应用）。
+2. 打开启动器，按提示开启“所有文件访问权限”（Android 设置 → 特殊应用权限 → 所有文件访问）。
+3. 进入“设置”页，点击“授权数据目录”，在系统选择器停在内部存储的 `Android` 这一层，直接点“使用此文件夹”（不要进入 `Android/data` 子目录）。
+4. 回到“实例”页，点击“导入安装包”，选择手机里的 Mindustry APK。
+5. 点击右下角“启动”即可通过载体运行；不同版本 APK 可同时导入为多个实例。
+6. 需要模组时，把 `.zip` / `.jar` 放入默认来源目录 `/sdcard/像素工厂/启动器/mods`（或设置页自定义），在“模组”页导入到当前实例。
+
+> 更完整的旧版图文说明见 `docs/使用说明.md`（保留历史版本内容）；以本 README 与 `docs/启动器说明.txt` 的最新修订为准。
+
+---
+
+## 模组说明
+
+- 支持脚本/内容模组与 Java/代码模组；支持 Mindustry 的 `mod.json`、`mod.hjson`、`plugin.json`。
+- 模组可包含自定义 GLSL 着色器（非 `16:9` 缩放不改变逻辑分辨率，不会破坏着色器坐标）。
+- 模组启用状态存储在实例数据槽位的 `settings.bin`，不会修改原始模组 zip。
+- 启动器导入模组时会把文件复制到实例私有目录；修改来源目录中的 zip 后，需要在启动器“模组”页删除旧副本并重新导入，才能让游戏内副本同步。
+- 启动器不内置任何模组；`/sdcard/像素工厂/启动器/mods` 中为个人模组存放目录，不属于本仓库。
+
+---
+
+## 目录结构
+
+```text
+.
+├── AndroidManifest.xml                # 宿主清单（包名/权限/:game 载体 Activity）
+├── src/com/dsh/mindustrylauncher/     # 启动器 Java 源码（约 4300 行）
+│   ├── MainActivity.java              # WebView 主界面入口
+│   ├── LauncherBridge.java            # @JavascriptInterface 桥接层（核心逻辑）
+│   ├── CarrierActivity.java           # :game 进程载体：注入 dex/assets/so 并启动游戏
+│   ├── GLCache.java                   # GLES 状态缓存
+│   ├── FrameStats.java                # 帧率/帧时间统计
+│   ├── SettingsBin.java               # 读写游戏 settings.bin
+│   ├── Fs.java                        # 文件/挂载路径工具
+│   └── InstallResultReceiver.java     # 安装结果广播接收
+├── assets/
+│   ├── index.html                     # 启动器全部界面（HTML/CSS/JS）
+│   ├── logo.png                       # MINDUSTRY 标题 Logo
+│   ├── fonts/                         # font.woff、tech.ttf
+│   └── carrier/                       # libcarrier_opt.so + override_* 覆盖包
+├── res/drawable/ic_launcher.png       # 应用图标
+├── csrc/carrier_opt.c                 # 双大核绑定原生库源码
+├── rust-src/                          # 135.2 Rust 精确帧限速 JNI 模块源码
+├── docs/
+│   ├── 使用说明.md                    # 使用说明（历史 7.1 版）
+│   ├── 启动器说明.txt                 # 完整更新记录（至 8.7 修订）
+│   └── screenshot-game.jpg            # 游戏内 60 FPS 实测截图
+└── release/像素工厂启动器-8.7.apk     # 已签名发布 APK
+```
+
+---
+
+## 构建说明
+
+仓库内已包含预编译的 `assets/carrier/libcarrier_opt.so`、`assets/carrier/override_*.zip` 与 `rust-src/` 源码。重建步骤概要：
+
+1. **Java / APK**
+   - 环境：JDK 8、Android SDK build-tools（`aapt2`、`d8`、`zipalign`、`apksigner`）与 `android.jar`（API 30）。
+   - `aapt2 compile res/` 后 `aapt2 link` 合并 `AndroidManifest.xml` 与 `assets/` 生成基础 APK。
+   - `javac -source 8 -target 8 -bootclasspath android.jar` 编译 `src/`，再用 `d8 --lib android.jar` 生成 `classes.dex`。
+   - 将 `classes.dex` 加入 APK，`zipalign -p 4`，`apksigner sign` 签名；如要覆盖安装旧版本，需使用与旧版本相同的签名密钥。
+2. **C 原生库**（可选）
+   - 用 Android NDK clang 以 `aarch64-linux-android` 目标编译 `csrc/carrier_opt.c` 为 `libcarrier_opt.so`，放入 `assets/carrier/`。
+3. **Rust 模块**（可选）
+   - 见 `rust-src/说明.txt`：配置 rustup 与 `aarch64-linux-android` 目标，`cargo build --release --target aarch64-linux-android`，产物 `libmindustry_rust.so`。
+4. **覆盖层 `override_*.zip`**
+   - 由修改后的 Mindustry/Arc 类编译为 dex 后打包；本仓库只保留预编译产物，不包含覆盖层的 Java 源码（见下方许可说明）。
+
+---
+
+## 兼容性与测试环境
+
+- 测试设备：vivo V2444A（Android 15 / SDK 35，arm64，2×2.2GHz 大核 + 6×1.958GHz 小核，Adreno 613 / OpenGL ES 3.2，11.2GB 运存）。
+- 游戏版本：Mindustry 135.2、146、153、160.7（覆盖层按构建号自动匹配）。
+- 模组：支持脚本/内容模组与 Java/代码模组；支持 Java 8 字节码与自定义 GLSL。
+- 截图中的 60 FPS 为优化后实测（配合脚本模组性能优化）。
+
+---
+
+## 常见问题 / 排障
+
+**黑屏 / 闪退排查流程**
+1. 设置页开启“载体安全模式”，关闭“GLES 状态缓存”，启动同一 APK。
+   - 仍黑屏：问题在载体基础流程，请到“诊断”页复制日志反馈。
+   - 能进入：问题在覆盖层，继续下一步。
+2. 关闭安全模式，只勾选“渲染器覆盖 Renderer”，测试。
+3. 通过后勾选“批处理排序 SpriteBatch”，测试。
+4. 通过后勾选“GLES 包装层 AndroidGL20”，并开启“GLES 状态缓存”，测试。
+5. 定位到具体层后反馈即可。
+
+**其他提示**
+- 无法读取 `Android/data` 下的存档/模组：请在设置页重新“授权数据目录”，系统选择器停在 `Android` 层点击“使用此文件夹”。
+- 修改了模组目录里的 zip 但游戏内不生效：模组导入时会复制到实例私有槽位，需要在模组页删除后重新导入。
+- 切换游戏版本后模组列表变少：版本隔离默认开启，只显示兼容当前构建号的模组，可在设置页关闭。
+- 诊断页可生成完整报告，包含载体开关状态、实例列表、模组列表、settings、`carrier_error.txt`、`carrier_perf.log`。
+
+---
+
+## 更新记录
+
+完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 8.7 修订）。当前版本 8.7（versionCode 84）主要包含：
+
+- 模组 Java/代码模组识别修复（`.class` / `classes.dex` / `main`）。
+- 模组名称、作者、简介清理 Mindustry 颜色标记，统一纯白显示。
+- 自 6.x 起的自研渲染优化、GLES 状态缓存、SpriteBatch 优化、分辨率缩放、双大核、16:9 画面比例、自定义背景等。
+- 8.7 修订：默认模组来源目录为 `/sdcard/像素工厂/启动器/mods`（存在时），不移动/复制/删除该目录里的原始模组。
+
+---
+
+## 免责声明与许可
+
+- 本项目**仅供学习与个人使用**，与 Mindustry 官方（Anuke）及任何游戏发行方无关。
+- 本仓库**不包含任何 Mindustry 游戏本体**，也不提供游戏 APK 下载；请使用你自己合法持有的游戏安装包。
+- `assets/logo.png`、`assets/fonts/font.woff`、`assets/fonts/tech.ttf` 以及 `assets/carrier/override_*.zip` 源自 Mindustry 游戏（Mindustry 采用 GPLv3 许可），相关版权归原作者所有；如你公开分发或修改这些衍生内容，请遵守 GPLv3 及原项目的许可要求。
+- 通过载体注入、覆盖层修改运行游戏可能违反游戏的服务条款或当地法律，使用风险由使用者自行承担。
+- 启动器自身源码未附正式开源许可证；转载或二次分发请注明来源并保留本说明。
