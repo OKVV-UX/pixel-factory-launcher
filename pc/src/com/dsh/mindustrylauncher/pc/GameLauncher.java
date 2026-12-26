@@ -56,11 +56,32 @@ public class GameLauncher{
         return jp;
     }
 
+    /** Effective Java for an instance: configured path > bundled JRE next to jar > current JVM. */
+    public String effectiveJava(LauncherStore.Instance ins){
+        String jp = store.javaPath == null ? "" : store.javaPath.trim();
+        if(!jp.isEmpty()) return jp;
+        if(ins != null){
+            File dir = ins.jarFile().getParentFile();
+            if(dir != null){
+                String exe = Util.isWindows() ? "java.exe" : "java";
+                File[] candidates = {
+                    new File(dir, "jre/bin/" + exe),
+                    new File(dir, "runtime/bin/" + exe),
+                    new File(dir, "java/bin/" + exe)
+                };
+                for(File c : candidates){
+                    if(c.isFile()) return c.getAbsolutePath();
+                }
+            }
+        }
+        return Util.currentJavaExe();
+    }
+
     /** Contains the command line that would be used (for diagnostics). */
     public List<String> buildCommand(LauncherStore.Instance ins) throws IOException{
         File jar = ins.jarFile();
         if(!jar.isFile()) throw new IOException("找不到游戏 JAR 文件: " + ins.jar);
-        String javaExe = effectiveJava();
+        String javaExe = effectiveJava(ins);
         File jf = new File(javaExe);
         if((javaExe.contains("/") || javaExe.contains("\\")) && !jf.isFile()){
             throw new IOException("找不到 Java 可执行文件: " + javaExe);

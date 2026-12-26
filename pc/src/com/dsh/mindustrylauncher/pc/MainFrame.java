@@ -1208,7 +1208,7 @@ public class MainFrame extends JFrame{
         sys.append("启动器: ").append(Util.APP_NAME).append(" ").append(Util.APP_VERSION).append("\n");
         sys.append("操作系统: ").append(Util.osArch()).append("\n");
         sys.append("Java 版本: ").append(Util.javaVersion()).append("\n");
-        sys.append("Java 可执行文件: ").append(launcher.effectiveJava()).append("\n");
+        sys.append("Java 可执行文件: ").append(ins == null ? launcher.effectiveJava() : launcher.effectiveJava(ins)).append(ins == null || store.javaPath != null && !store.javaPath.trim().isEmpty() ? "" : "（当前实例实际使用）").append("\n");
         sys.append("CPU 核心: ").append(Runtime.getRuntime().availableProcessors()).append("\n");
         sys.append("当前堆内存上限: ").append(Runtime.getRuntime().maxMemory() / (1024 * 1024)).append(" MB\n");
         sys.append("启动器配置目录: ").append(store.homeDir.getAbsolutePath()).append("\n");
