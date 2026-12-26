@@ -151,7 +151,7 @@
 同一仓库、同一 **v8.7 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-8.7.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
 
 - 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-8.7.jar`
-- 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
+- 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”：解析 `steamapps/libraryfolders.vdf`、Windows 注册表与常见路径，支持其他盘符/自定义库），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
 - 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
 - 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
 - 诊断：系统/Java/内存信息、实例信息与启动命令、数据占用、`last_log.txt` / `launch.log` / `crashes` 日志查看、复制诊断报告

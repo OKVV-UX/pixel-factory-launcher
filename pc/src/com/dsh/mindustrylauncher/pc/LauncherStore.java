@@ -239,15 +239,20 @@ public class LauncherStore{
     public static boolean looksLikeMindustryJar(File f){
         if(f == null || !f.isFile() || !f.getName().toLowerCase(Locale.ROOT).endsWith(".jar")) return false;
         try(JarFile jf = new JarFile(f)){
+            try{
+                Manifest mf = jf.getManifest();
+                if(mf != null){
+                    String mc = mf.getMainAttributes().getValue("Main-Class");
+                    if(mc != null && mc.toLowerCase(Locale.ROOT).contains("mindustry")) return true;
+                }
+            }catch(Throwable ignored){}
             Enumeration<java.util.jar.JarEntry> en = jf.entries();
-            int count = 0;
             boolean hasMindustry = false;
-            while(en.hasMoreElements() && count < 4000){
+            while(en.hasMoreElements()){
                 String n = en.nextElement().getName();
-                count++;
-                if(n.startsWith("mindustry/")) hasMindustry = true;
                 if(n.equals("mindustry/desktop/DesktopLauncher.class")) return true;
-                if(n.equals("mindustry/Vars.class") && hasMindustry) return true;
+                if(n.endsWith("mindustry/Vars.class") || n.equals("mindustry/Vars.class")) return true;
+                if(n.startsWith("mindustry/")) hasMindustry = true;
             }
             return hasMindustry;
         }catch(Throwable t){

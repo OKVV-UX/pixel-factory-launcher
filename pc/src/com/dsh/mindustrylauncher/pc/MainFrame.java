@@ -526,52 +526,27 @@ public class MainFrame extends JFrame{
     }
 
     private void autoDetectSteam(){
-        List<File> candidates = new ArrayList<>();
-        String home = System.getProperty("user.home", "");
-        if(Util.isWindows()){
-            String pf = System.getenv("ProgramFiles");
-            String pf86 = System.getenv("ProgramFiles(x86)");
-            String[] bases = {pf, pf86, "C:\\Program Files", "C:\\Program Files (x86)"};
-            for(String b : bases){
-                if(b == null) continue;
-                candidates.add(new File(b, "Steam/steamapps/common/Mindustry"));
-                candidates.add(new File(b, "SteamLibrary/steamapps/common/Mindustry"));
+        SteamFinder.Result r = SteamFinder.find();
+        if(r.jar != null){
+            try{
+                LauncherStore.Instance ins = store.addInstance(r.jar);
+                toast("已自动检测并导入：" + ins.name);
+                refreshPage(0);
+            }catch(IOException ex){
+                Dialogs.message(this, "导入失败", String.valueOf(ex.getMessage()));
             }
-        }else if(Util.isMac()){
-            candidates.add(new File(home, "Library/Application Support/Steam/steamapps/common/Mindustry"));
-        }else{
-            candidates.add(new File(home, ".steam/steam/steamapps/common/Mindustry"));
-            candidates.add(new File(home, ".local/share/Steam/steamapps/common/Mindustry"));
-            candidates.add(new File(home, ".var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Mindustry"));
-        }
-        File found = null;
-        for(File dir : candidates){
-            if(dir == null || !dir.isDirectory()) continue;
-            File jar = new File(dir, "Mindustry.jar");
-            if(jar.isFile()){ found = jar; break; }
-            File[] list = dir.listFiles();
-            if(list != null){
-                for(File f : list){
-                    String ln = f.getName().toLowerCase(Locale.ROOT);
-                    if(f.isFile() && ln.endsWith(".jar") && LauncherStore.looksLikeMindustryJar(f)){
-                        found = f;
-                        break;
-                    }
-                }
-            }
-            if(found != null) break;
-        }
-        if(found == null){
-            Dialogs.message(this, "自动检测", "未在常见 Steam 目录中找到 Mindustry。\n请点击“导入游戏 JAR”手动选择 Mindustry.jar（通常在 Steam 的 steamapps/common/Mindustry 目录）。");
             return;
         }
-        try{
-            LauncherStore.Instance ins = store.addInstance(found);
-            toast("已自动检测并导入：" + ins.name);
-            refreshPage(0);
-        }catch(IOException ex){
-            Dialogs.message(this, "导入失败", String.valueOf(ex.getMessage()));
+        if(r.mindustryDir != null){
+            Dialogs.message(this, "自动检测", "找到了 Steam 版 Mindustry 目录：\n" + r.mindustryDir.getAbsolutePath()
+                + "\n\n但该目录中没有找到 Mindustry.jar（可能这个版本只包含启动器或其他文件，或者游戏文件不完整）。\n\n请点击“导入游戏 JAR”手动选择 Mindustry.jar；如果该版本没有 jar 文件，则此启动器无法直接以 JAR 方式启动它。");
+            return;
         }
+        StringBuilder searched = new StringBuilder();
+        for(int i = 0; i < Math.min(r.searched.size(), 6); i++){
+            searched.append("\n").append(r.searched.get(i));
+        }
+        Dialogs.message(this, "自动检测", "未在常见 Steam 目录中找到 Mindustry。\n请确认已安装 Steam 版 Mindustry，或点击“导入游戏 JAR”手动选择 Mindustry.jar。\n\n已检查的常见位置（节选）：" + searched);
     }
 
     private void renameInstance(LauncherStore.Instance ins){
