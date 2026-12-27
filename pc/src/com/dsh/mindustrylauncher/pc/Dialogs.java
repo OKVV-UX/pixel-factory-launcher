@@ -13,10 +13,8 @@ public class Dialogs{
         final JDialog d = createDialog(parent, title);
         JPanel root = rootPanel();
         root.add(header(title, d), BorderLayout.NORTH);
-        JTextArea ta = Ui.textArea(message, true, false, null);
-        ta.setFont(Ui.font(13.5f, false));
-        ta.setBorder(new EmptyBorder(14, 18, 10, 18));
-        root.add(ta, BorderLayout.CENTER);
+        JPanel body = messageBody(message);
+        root.add(body, BorderLayout.CENTER);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btns.setOpaque(false);
         btns.setBorder(new EmptyBorder(10, 18, 16, 18));
@@ -29,8 +27,7 @@ public class Dialogs{
         root.add(btns, BorderLayout.SOUTH);
         d.setContentPane(root);
         d.pack();
-        int w = Math.max(d.getWidth(), 420);
-        d.setSize(w, Math.max(d.getHeight(), 150));
+        d.setSize(Math.max(d.getWidth(), 460), Math.max(d.getHeight(), 160));
         d.setLocationRelativeTo(parent);
         bindEsc(d);
         d.setVisible(true);
@@ -41,10 +38,8 @@ public class Dialogs{
         final JDialog d = createDialog(parent, title);
         JPanel root = rootPanel();
         root.add(header(title, d), BorderLayout.NORTH);
-        JTextArea ta = Ui.textArea(message, true, false, null);
-        ta.setFont(Ui.font(13.5f, false));
-        ta.setBorder(new EmptyBorder(14, 18, 10, 18));
-        root.add(ta, BorderLayout.CENTER);
+        JPanel body = messageBody(message);
+        root.add(body, BorderLayout.CENTER);
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btns.setOpaque(false);
         btns.setBorder(new EmptyBorder(10, 18, 16, 18));
@@ -54,7 +49,7 @@ public class Dialogs{
         root.add(btns, BorderLayout.SOUTH);
         d.setContentPane(root);
         d.pack();
-        d.setSize(Math.max(d.getWidth(), 420), Math.max(d.getHeight(), 150));
+        d.setSize(Math.max(d.getWidth(), 460), Math.max(d.getHeight(), 160));
         d.setLocationRelativeTo(parent);
         bindEsc(d);
         d.setVisible(true);
@@ -168,6 +163,20 @@ public class Dialogs{
         bindEsc(d);
         d.setVisible(true);
         return result[0];
+    }
+
+    /** Wrapped message body with correctly measured height (JTextArea wrapping needs a fixed width before pack). */
+    private static JPanel messageBody(String message){
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+        body.setBorder(new EmptyBorder(14, 18, 10, 18));
+        JTextArea ta = Ui.textArea(message, true, false, null);
+        ta.setFont(Ui.font(13.5f, false));
+        ta.setSize(new Dimension(422, Short.MAX_VALUE));
+        Dimension pref = ta.getPreferredSize();
+        ta.setPreferredSize(new Dimension(422, pref.height));
+        body.add(ta, BorderLayout.CENTER);
+        return body;
     }
 
     private static JDialog createDialog(Component parent, String title){
