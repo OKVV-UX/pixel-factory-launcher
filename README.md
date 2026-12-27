@@ -3,10 +3,10 @@
 一个**不需要把游戏安装到系统**的 Mindustry Android 启动器：导入未安装的 `.apk` 后，由启动器的 `:game` 进程直接注入目标 APK 的 dex、assets 与 native 库并启动游戏的 `AndroidLauncher`。每个导入的 APK 拥有独立实例与数据槽位，模组、存档、`settings.bin` 互不覆盖；内置自研性能优化与完整中文界面。
 
 - 包名：`com.dsh.mindustrylauncher`
-- 当前版本：**8.7**（versionCode 84）
+- 当前版本：**9.0**（versionCode 87）
 - 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
-- 发布产物：`release/像素工厂启动器-8.7.apk`（Android 版）
-- PC 版发布包：`release/pixel-factory-launcher-pc-8.7.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v8.7 Release）
+- 发布产物：`release/像素工厂启动器-9.0.apk`（Android 版）
+- PC 版发布包：`release/pixel-factory-launcher-pc-9.0.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v9.0 Release）
 - 宣传片：`pixel-factory-launcher-promo-8.7.mp4`（v8.7 Release 资产，64 秒 1080p 原创配乐 + 中文逐字字幕；PC 版“关于”里也可点“观看宣传片”）
 - 游戏截图（60 FPS 实测，Adreno 613）：
 
@@ -41,7 +41,7 @@
 ### 实例
 - 导入 `.apk` 安装包，由启动器直接以载体方式运行，不需要系统安装游戏。
 - 实例 ID 为 `inst-<文件名 sha1 前 16 位>`，每个实例有独立数据槽位（`carrier_slots/<id>`），同包名不同版本（135.2 / 146 / 153 / 160.7 等同为 `io.anuke.mindustry`）也能各自隔离，模组、存档、`settings.bin` 与载体缓存互不覆盖。
-- 实例详情显示真实包名、版本、构建号、是否已安装、安装包大小。
+- 实例详情显示真实包名、版本、构建号、是否已安装、安装包大小；支持“编辑详细信息”只修改启动器内的显示名称与头像（不改动 APK 文件、游戏代码/数据或原始模组名，不含备注字段），删除实例时一并清理。
 - 右下角“当前实例”弹窗切换实例（自定义深色弹窗，非原生下拉框），切换后其余四页立即刷新一次。
 - “当前实例 + 启动”仅实例页显示；实例页只显示当前实例详情，卡片仅保留“删除”。
 - 实例页固定不滚动，其他页面独立纵向滚动，无 WebView 回弹。
@@ -50,7 +50,9 @@
 - 读取模组头像、完整元数据：名称、作者、版本、类型（代码模组 / 脚本或内容模组）、最低游戏版本、当前构建、兼容性、入口类 `main`、仓库地址、文件名与大小；卡片默认折叠，点击展开。
 - 支持 `.zip` / `.jar` / 目录形式；支持 `mod.json` / `mod.hjson` / `plugin.json`、`icon.png`、`minGameVersion`。
 - Java / 代码模组识别：包含 `.class`、`classes.dex` 或声明 `main` 的模组识别为“代码模组”。
-- 版本隔离（默认开启）：只显示“模组最低游戏版本 ≤ 当前实例构建号”的模组，可按需关闭。
+- 版本隔离（默认开启）：只显示“模组最低游戏版本 ≤ 当前实例构建号”的模组，可按需关闭；被隐藏的不兼容模组可在模组页点“查看不兼容”展开，下载到不兼容模组时也会弹窗说明并可一键关闭版本隔离查看。
+- 模组页“下载”：打开游戏内模组浏览器对应的 GitHub 列表（`Anuken/MindustryMods`），自动尝试 GitHub 直连与镜像（ghproxy.net / gh-proxy.com 等）；支持最低版本筛选、模糊搜索（多关键词、子序列匹配）、星标/相关度排序、已安装/代码模组/最低版本提示，Java 模组优先下载最新 Release jar。
+- 自动汉化（设置页“文/英”开关，默认开启）：下载时检测压缩包 `bundles/`，已有中文语言包则不改，否则翻译其他语言文件生成 `bundle_zh_CN.properties`（保护颜色标记、占位符、格式符），并翻译 `mod.json` / `mod.hjson` / `plugin.json` 的英文简介；模组卡片简介默认折叠、点按展开，浏览/已安装/来源模组的英文简介在展开时自动翻译并缓存；只修改启动器下载到本地的模组副本，不改原仓库。
 - 启用/禁用（读写实例 `settings.bin` 的 `mod-<name>-enabled` 与 `mods-disabled`）、删除、从导入来源目录导入。
 - 清理 Mindustry 颜色标记（`[#000FF]`、`[green]` 等），统一纯白显示。
 - 导入来源目录默认 `/sdcard/像素工厂/启动器/mods`（存在时；否则回退 `/sdcard/像素工厂/模组`），导入为复制到实例私有槽位，不会移动/删除来源目录里的原始文件。
@@ -68,8 +70,9 @@
 ### 设置
 - 权限状态与快捷入口（所有文件访问、安装未知应用、数据目录授权）。
 - 自定义路径：模组目录、导入来源目录、存档目录、备份保存目录。
-- 固定横屏（已移除竖屏与横屏开关）。
+- 固定横屏：检测游戏内“锁定横屏”（`settings.bin` 的 `landscape`）与系统竖屏锁定/旋转方向，载体页与目标 `AndroidLauncher` 强制传感器横屏并在生命周期内持续纠正，修复竖屏锁定下游戏画面缩成中间一条的问题。
 - 版本隔离开关。
+- 自动汉化 / 英文简介翻译（“文/英”开关，默认开启）。
 - 极致性能渲染（Renderer 覆盖，跳过阴影/光照/黑暗/Bloom 全屏后期通道）。
 - 双大核模式（把渲染/逻辑线程绑定到最高频大核）。
 - 载体安全模式（不注入任何覆盖层，按原 APK 运行）。
@@ -127,7 +130,7 @@
 
 ## 使用步骤
 
-1. 安装 `release/像素工厂启动器-8.7.apk`（首次安装需允许安装未知应用）。
+1. 安装 `release/像素工厂启动器-9.0.apk`（首次安装需允许安装未知应用）。
 2. 打开启动器，按提示开启“所有文件访问权限”（Android 设置 → 特殊应用权限 → 所有文件访问）。
 3. 进入“设置”页，点击“授权数据目录”，在系统选择器停在内部存储的 `Android` 这一层，直接点“使用此文件夹”（不要进入 `Android/data` 子目录）。
 4. 回到“实例”页，点击“导入安装包”，选择手机里的 Mindustry APK。
@@ -150,9 +153,9 @@
 
 ## PC 版（电脑端）
 
-同一仓库、同一 **v8.7 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-8.7.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
+同一仓库、同一 **v9.0 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-9.0.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
 
-- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-8.7.jar`
+- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-9.0.jar`
 - 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”：解析 `steamapps/libraryfolders.vdf`、Windows 注册表与常见路径，支持其他盘符/自定义库），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
 - 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
 - 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
@@ -178,7 +181,7 @@
 - 时长 64 秒 · 1920×1080 · 30fps · H.264 + AAC
 - 原创电子配乐（贴合游戏风格的合成器/鼓点，无版权问题，无人声）
 - 中文逐字打字机字幕，主要展示 PC 版五个页面与弹窗
-- 片尾强调 **双端通用**：Android 载体启动器 8.7 + PC 版启动器 8.7，同一仓库、同一 v8.7 Release 同步发布
+- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 9.0 双端同样同仓库、v9.0 Release 同步发布
 - 下载/在线播放：[`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
 - PC 版启动器“设置 → 关于”里也有“观看宣传片”按钮，会外链打开该视频
 
@@ -195,6 +198,7 @@
 │   ├── CarrierActivity.java           # :game 进程载体：注入 dex/assets/so 并启动游戏
 │   ├── GLCache.java                   # GLES 状态缓存
 │   ├── FrameStats.java                # 帧率/帧时间统计
+│   ├── ModBrowser.java                # 模组列表/下载/镜像回退/自动汉化
 │   ├── SettingsBin.java               # 读写游戏 settings.bin
 │   ├── Fs.java                        # 文件/挂载路径工具
 │   └── InstallResultReceiver.java     # 安装结果广播接收
@@ -207,8 +211,8 @@
 ├── csrc/carrier_opt.c                 # 双大核绑定原生库源码
 ├── rust-src/                          # 135.2 Rust 精确帧限速 JNI 模块源码
 ├── docs/
-│   ├── 使用说明.md                    # 使用说明（历史 7.1 版）
-│   ├── 启动器说明.txt                 # 完整更新记录（至 8.7 修订）
+│   ├── 使用说明.md                    # 使用说明（9.0）
+│   ├── 启动器说明.txt                 # 完整更新记录（至 9.0）
 │   └── screenshot-game.jpg            # 游戏内 60 FPS 实测截图
 ├── pc/                                # PC 版（Windows / Linux / macOS）源码与说明
 │   ├── src/com/dsh/mindustrylauncher/pc/
@@ -217,8 +221,8 @@
 │   ├── build.sh / build.bat
 │   ├── README.md / 使用说明.txt
 ├── release/
-│   ├── 像素工厂启动器-8.7.apk         # Android 已签名发布 APK
-│   └── pixel-factory-launcher-pc-8.7.zip  # PC 版发布包（jar + bat + sh + 说明）
+│   ├── 像素工厂启动器-9.0.apk         # Android 已签名发布 APK
+│   └── pixel-factory-launcher-pc-9.0.zip  # PC 版发布包（jar + bat + sh + 说明）
 ```
 
 ---
@@ -230,7 +234,7 @@
 1. **Java / APK**
    - 环境：JDK 8、Android SDK build-tools（`aapt2`、`d8`、`zipalign`、`apksigner`）与 `android.jar`（API 30）。
    - `aapt2 compile res/` 后 `aapt2 link` 合并 `AndroidManifest.xml` 与 `assets/` 生成基础 APK。
-   - `javac -source 8 -target 8 -bootclasspath android.jar` 编译 `src/`，再用 `d8 --lib android.jar` 生成 `classes.dex`。
+   - `javac -source 8 -target 8 -cp android.jar` 编译 `src/`，再用 `d8 --lib android.jar` 生成 `classes.dex`。
    - 将 `classes.dex` 加入 APK，`zipalign -p 4`，`apksigner sign` 签名；如要覆盖安装旧版本，需使用与旧版本相同的签名密钥。
 2. **C 原生库**（可选）
    - 用 Android NDK clang 以 `aarch64-linux-android` 目标编译 `csrc/carrier_opt.c` 为 `libcarrier_opt.so`，放入 `assets/carrier/`。
@@ -264,19 +268,27 @@
 **其他提示**
 - 无法读取 `Android/data` 下的存档/模组：请在设置页重新“授权数据目录”，系统选择器停在 `Android` 层点击“使用此文件夹”。
 - 修改了模组目录里的 zip 但游戏内不生效：模组导入时会复制到实例私有槽位，需要在模组页删除后重新导入。
-- 切换游戏版本后模组列表变少：版本隔离默认开启，只显示兼容当前构建号的模组，可在设置页关闭。
+- 切换游戏版本后模组列表变少：版本隔离默认开启，只显示兼容当前构建号的模组，可在设置页关闭；也可在模组页点“查看不兼容”查看被隐藏的模组。
+- 下载模组后找不到：若下载的模组最低版本高于当前实例构建，会被版本隔离隐藏，下载完成弹窗可直接关闭版本隔离并查看，或点模组页“查看不兼容”。
+- 模组简介/语言包没有汉化：确认“设置 → 自动汉化 / 英文简介翻译（文/英）”已开启；翻译接口需要联网，首次翻译会稍慢，成功后缓存。
 - 诊断页可生成完整报告，包含载体开关状态、实例列表、模组列表、settings、`carrier_error.txt`、`carrier_perf.log`。
 
 ---
 
 ## 更新记录
 
-完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 8.7 修订）。当前版本 8.7（versionCode 84）主要包含：
+完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 9.0）。当前版本 9.0（versionCode 87）主要包含：
 
 - 模组 Java/代码模组识别修复（`.class` / `classes.dex` / `main`）。
 - 模组名称、作者、简介清理 Mindustry 颜色标记，统一纯白显示。
 - 自 6.x 起的自研渲染优化、GLES 状态缓存、SpriteBatch 优化、分辨率缩放、双大核、16:9 画面比例、自定义背景等。
 - 8.7 修订：默认模组来源目录为 `/sdcard/像素工厂/启动器/mods`（存在时），不移动/复制/删除该目录里的原始模组。
+- 9.0（汇集 8.8 / 8.9 小版本更新）：
+  - 实例“编辑详细信息”只保留自定义显示名称与头像，仅保存在启动器内，不改 APK 底层名称/代码/数据。
+  - 模组页新增“下载”：游戏内模组浏览器 GitHub 列表（含镜像回退、进度显示、Java Release jar 优先），支持最低版本筛选、模糊搜索、相关度/星标排序；模组简介默认折叠、点按展开。
+  - 自动汉化与英文简介翻译（设置页“文/英”开关，默认开启）：下载时生成中文语言包并翻译英文简介；启动器内展开的英文简介按需翻译并缓存。
+  - 修复竖屏锁定下游戏画面缩成中间一条：检测游戏“锁定横屏”与系统方向锁定，强制传感器横屏并持续纠正。
+  - 修复下载到不兼容当前构建的模组后被版本隔离隐藏而看不到的问题（弹窗说明 + 查看不兼容）。
 
 ---
 

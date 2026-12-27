@@ -1,9 +1,9 @@
-# 像素工厂启动器 · PC 版 8.7
+# 像素工厂启动器 · PC 版 9.0
 
-专门用于在电脑上玩 Mindustry 的配套启动器（Windows / Linux / macOS，Java 8+）。与 Android 版 8.7 同在 **v8.7 Release** 发布。
+专门用于在电脑上玩 Mindustry 的配套启动器（Windows / Linux / macOS，Java 8+）。与 Android 版 9.0 同在 **v9.0 Release** 发布。
 
-- 发布包：`pixel-factory-launcher-pc-8.7.zip`（也在本仓库 `release/` 目录）
-- 运行方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-8.7.jar`
+- 发布包：`pixel-factory-launcher-pc-9.0.zip`（也在本仓库 `release/` 目录）
+- 运行方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-9.0.jar`
 - 详细使用说明见 [`使用说明.txt`](使用说明.txt)
 
 ![实例页](screenshots/instances.png)
@@ -36,7 +36,7 @@
 
 ## 宣传片
 
-宣传片（64 秒，1080p，原创电子配乐，无配音、中文逐字打字字幕）在 v8.7 Release 资产：
+宣传片（64 秒，1080p，原创电子配乐，无配音、中文逐字打字字幕）在 v8.7 Release 资产（v9.0 继续沿用）：
 [`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
 PC 版启动器“关于”里也有“观看宣传片”按钮。
 
@@ -92,7 +92,7 @@ pc/
 build.bat           # Windows
 ```
 
-脚本会编译 `src/` 并打包为 `build/PixelFactoryLauncher-PC-8.7.jar`（包含 `res/pc_res` 资源）。发布压缩包另包含 `启动器.bat`、`启动器.sh`、`使用说明.txt`（见仓库 `release/` 与 v8.7 Release 资产）。
+脚本会编译 `src/` 并打包为 `build/PixelFactoryLauncher-PC-9.0.jar`（包含 `res/pc_res` 资源）。发布压缩包另包含 `启动器.bat`、`启动器.sh`、`使用说明.txt`（见仓库 `release/` 与 v9.0 Release 资产）。
 
 ## 说明与限制
 

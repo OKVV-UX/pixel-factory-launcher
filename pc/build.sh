@@ -13,7 +13,7 @@ javac $JAVAC_OPTS -encoding UTF-8 -d build/classes $(find src -name '*.java')
 cat > build/manifest.txt <<MANIFEST
 Main-Class: com.dsh.mindustrylauncher.pc.Main
 Implementation-Title: PixelFactoryLauncher-PC
-Implementation-Version: 8.7
+Implementation-Version: 9.0
 MANIFEST
-jar cfm build/PixelFactoryLauncher-PC-8.7.jar build/manifest.txt -C build/classes .
-echo "built build/PixelFactoryLauncher-PC-8.7.jar"
+jar cfm build/PixelFactoryLauncher-PC-9.0.jar build/manifest.txt -C build/classes .
+echo "built build/PixelFactoryLauncher-PC-9.0.jar"

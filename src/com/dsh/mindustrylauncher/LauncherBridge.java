@@ -29,6 +29,9 @@ public class LauncherBridge{
     private final WebView web;
     private final File baseDir;
     private static final String PREFS = "launcher";
+    private final Map<String, ModBrowser.Job> jobs = Collections.synchronizedMap(new LinkedHashMap<String, ModBrowser.Job>());
+    private long jobSeq = 0;
+    private String modListCache = null;
 
     public LauncherBridge(Activity act, WebView web){
         this.act = act;
@@ -256,6 +259,20 @@ public class LauncherBridge{
                 toast("已取消选择背景");
             }
             notifyWebResume();
+        }else if(requestCode == 4404){
+            String aid = prefs().getString("pending_avatar_id", "");
+            prefs().edit().remove("pending_avatar_id").apply();
+            if(resultCode == Activity.RESULT_OK && data != null && data.getData() != null && aid != null && !aid.isEmpty()){
+                try{
+                    setInstanceAvatarFromUri(aid, data.getData());
+                    toast("头像已更新（仅启动器显示）");
+                }catch(Throwable t){
+                    toast("头像设置失败: " + t.getMessage());
+                }
+            }else{
+                toast("已取消选择头像");
+            }
+            notifyWebResume();
         }
     }
 
@@ -447,7 +464,8 @@ public class LauncherBridge{
     private JSONObject parseApk(File apk){
         JSONObject it = new JSONObject();
         try{
-            it.put("id", instanceId(apk));
+            String instanceKey = instanceId(apk);
+            it.put("id", instanceKey);
             it.put("path", apk.getAbsolutePath());
             it.put("fileName", apk.getName());
             it.put("size", apk.length());
@@ -493,10 +511,198 @@ public class LauncherBridge{
             it.put("installedVersionCode", installedCode);
             it.put("installedVersionName", installedName);
             it.put("upToDate", installed && installedCode >= code);
+            String customName = prefs().getString("inst_label::" + instanceKey, "");
+            if(customName == null) customName = "";
+            String baseLabel = it.optString("label", "");
+            it.put("customName", customName);
+            it.put("displayName", customName.isEmpty() ? baseLabel : customName);
+            it.put("avatar", instanceAvatarDataUrl(instanceKey));
         }catch(Throwable t){
             try{ it.put("error", String.valueOf(t.getMessage())); }catch(Throwable ignored){}
         }
         return it;
+    }
+
+    // ---------- instance display info (launcher-only, does not touch APK/game data) ----------
+    private String safeInstanceId(String id){
+        if(id == null) return "";
+        id = id.trim();
+        if(id.isEmpty() || id.length() > 80) return "";
+        for(int i = 0; i < id.length(); i++){
+            char c = id.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+            if(!ok) return "";
+        }
+        return id;
+    }
+
+    private File instanceAvatarFile(String id){
+        File d = new File(act.getFilesDir(), "instance_avatars");
+        if(!d.exists()) d.mkdirs();
+        return new File(d, safeInstanceId(id) + ".jpg");
+    }
+
+    private String instanceAvatarDataUrl(String id){
+        try{
+            String sid = safeInstanceId(id);
+            if(sid.isEmpty()) return "";
+            File f = instanceAvatarFile(sid);
+            if(!f.isFile() || f.length() <= 0 || f.length() > 1024 * 1024) return "";
+            byte[] data = new byte[(int)f.length()];
+            try(InputStream in = new FileInputStream(f)){
+                int off = 0;
+                while(off < data.length){
+                    int n = in.read(data, off, data.length - off);
+                    if(n < 0) break;
+                    off += n;
+                }
+            }
+            return "data:image/jpeg;base64," + Base64.encodeToString(data, Base64.NO_WRAP);
+        }catch(Throwable t){
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public String saveInstanceInfo(String id, String name){
+        try{
+            String sid = safeInstanceId(id);
+            if(sid.isEmpty()) return err("BAD_ID", "实例标识无效");
+            if(name == null) name = "";
+            name = name.trim();
+            if(name.length() > 40) name = name.substring(0, 40);
+            prefs().edit().putString("inst_label::" + sid, name).remove("inst_note::" + sid).apply();
+            return obj().put("customName", name).toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    @JavascriptInterface
+    public String clearInstanceAvatar(String id){
+        try{
+            String sid = safeInstanceId(id);
+            if(sid.isEmpty()) return err("BAD_ID", "实例标识无效");
+            File f = instanceAvatarFile(sid);
+            if(f.exists()) f.delete();
+            prefs().edit().remove("inst_avatar_ver::" + sid).apply();
+            return obj().toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    @JavascriptInterface
+    public void pickInstanceAvatar(final String id){
+        final String sid = safeInstanceId(id);
+        if(sid.isEmpty()){ toast("实例标识无效"); return; }
+        prefs().edit().putString("pending_avatar_id", sid).apply();
+        act.runOnUiThread(() -> {
+            try{
+                if(Build.VERSION.SDK_INT >= 33){
+                    try{
+                        Intent i = new Intent("android.provider.action.PICK_IMAGES");
+                        i.setType("image/*");
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        act.startActivityForResult(i, 4404);
+                        return;
+                    }catch(Throwable ignored){}
+                }
+                try{
+                    Intent i = new Intent(Intent.ACTION_PICK);
+                    i.setDataAndType(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    act.startActivityForResult(i, 4404);
+                }catch(Throwable t){
+                    try{
+                        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                        i.setType("image/*");
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        act.startActivityForResult(i, 4404);
+                    }catch(Throwable t2){
+                        try{
+                            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                            i.addCategory(Intent.CATEGORY_OPENABLE);
+                            i.setType("image/*");
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            act.startActivityForResult(i, 4404);
+                        }catch(Throwable t3){
+                            toast("无法打开图片选择器: " + t3.getMessage());
+                        }
+                    }
+                }
+            }catch(Throwable t){
+                toast("无法打开图片选择器: " + t.getMessage());
+            }
+        });
+    }
+
+    private void setInstanceAvatarFromUri(String id, Uri uri) throws Exception{
+        String sid = safeInstanceId(id);
+        if(sid.isEmpty()) throw new IOException("实例标识无效");
+        File tmp = new File(act.getCacheDir(), "avatar_pick_tmp");
+        try(InputStream in = act.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(tmp)){
+            if(in == null) throw new IOException("无法读取图片");
+            Fs.copy(in, out);
+        }
+        android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(tmp.getAbsolutePath(), bounds);
+        if(bounds.outWidth <= 0 || bounds.outHeight <= 0){
+            tmp.delete();
+            throw new IOException("无法解析图片");
+        }
+        int sample = 1;
+        while(Math.max(bounds.outWidth, bounds.outHeight) / sample > 640) sample *= 2;
+        android.graphics.BitmapFactory.Options opts = new android.graphics.BitmapFactory.Options();
+        opts.inSampleSize = sample;
+        android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeFile(tmp.getAbsolutePath(), opts);
+        if(bmp == null){
+            tmp.delete();
+            throw new IOException("图片解码失败");
+        }
+        int rot = 0;
+        try{
+            android.media.ExifInterface exif = new android.media.ExifInterface(tmp.getAbsolutePath());
+            int orient = exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL);
+            if(orient == android.media.ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
+            else if(orient == android.media.ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
+            else if(orient == android.media.ExifInterface.ORIENTATION_ROTATE_270) rot = 270;
+        }catch(Throwable ignored){}
+        tmp.delete();
+        if(rot != 0){
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.postRotate(rot);
+            android.graphics.Bitmap rotated = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+            if(rotated != bmp) bmp.recycle();
+            bmp = rotated;
+        }
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        int side = Math.min(w, h);
+        int sx = (w - side) / 2, sy = (h - side) / 2;
+        android.graphics.Bitmap square = android.graphics.Bitmap.createBitmap(bmp, sx, sy, side, side);
+        if(square != bmp) bmp.recycle();
+        if(side > 256){
+            android.graphics.Bitmap scaled = android.graphics.Bitmap.createScaledBitmap(square, 256, 256, true);
+            if(scaled != square) square.recycle();
+            square = scaled;
+        }
+        File dst = instanceAvatarFile(sid);
+        File tmpOut = new File(dst.getParentFile(), sid + ".tmp");
+        try(OutputStream out = new FileOutputStream(tmpOut)){
+            if(!square.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)) throw new IOException("保存头像失败");
+        }finally{
+            square.recycle();
+        }
+        if(dst.exists()) dst.delete();
+        if(!tmpOut.renameTo(dst)){
+            try(InputStream in = new FileInputStream(tmpOut); OutputStream out = new FileOutputStream(dst)){
+                Fs.copy(in, out);
+            }
+            tmpOut.delete();
+        }
+        prefs().edit().putInt("inst_avatar_ver::" + sid, prefs().getInt("inst_avatar_ver::" + sid, 0) + 1).apply();
     }
 
     @JavascriptInterface
@@ -595,7 +801,13 @@ public class LauncherBridge{
             File f = new File(path).getCanonicalFile();
             if(!f.getAbsolutePath().startsWith(dir.getAbsolutePath() + File.separator)) return err("BAD_PATH", "只能删除启动器内部保存的安装包");
             if(!f.isFile()) return err("NOT_FOUND", "安装包不存在");
+            String key = instanceId(f);
             if(!f.delete()) return err("IO", "删除失败");
+            try{
+                File av = instanceAvatarFile(key);
+                if(av.exists()) av.delete();
+                prefs().edit().remove("inst_label::" + key).remove("inst_note::" + key).remove("inst_avatar_ver::" + key).apply();
+            }catch(Throwable ignored){}
             return obj().toString();
         }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
     }
@@ -2049,6 +2261,275 @@ public class LauncherBridge{
 
 
     // ---------- settings / graphics presets ----------
+    // ---------- mod browser download (GitHub + mirrors + auto Chinese localization) ----------
+
+    private static String jobErr(Throwable t){
+        if(t == null) return "未知错误";
+        String m = t.getMessage();
+        return m == null || m.isEmpty() ? t.getClass().getSimpleName() : m;
+    }
+
+    private void pruneJobs(){
+        try{
+            synchronized(jobs){
+                if(jobs.size() <= 40) return;
+                Iterator<Map.Entry<String, ModBrowser.Job>> it = jobs.entrySet().iterator();
+                while(it.hasNext() && jobs.size() > 20){
+                    ModBrowser.Job j = it.next().getValue();
+                    if(j != null && !"running".equals(j.state)) it.remove();
+                }
+            }
+        }catch(Throwable ignored){}
+    }
+
+    @JavascriptInterface
+    public String startBrowserModsLoad(final boolean force){
+        try{
+            final String id = "job-" + (++jobSeq) + "-" + System.currentTimeMillis();
+            final ModBrowser.Job job = new ModBrowser.Job(id);
+            jobs.put(id, job);
+            pruneJobs();
+            if(!force && modListCache != null){
+                job.result = modListCache;
+                job.message = "已使用缓存";
+                job.progress = 100;
+                job.state = "done";
+                return obj().put("job", id).toString();
+            }
+            new Thread(new Runnable(){
+                public void run(){
+                    try{
+                        ModBrowser.FetchResult fr = ModBrowser.fetchModsList();
+                        if(fr == null || fr.text == null || fr.text.trim().isEmpty()){
+                            throw new IOException("无法获取模组列表：GitHub 与镜像源均不可用");
+                        }
+                        modListCache = fr.text;
+                        job.result = fr.text;
+                        job.message = fr.mirror == null ? "已加载" : ("已加载 · " + fr.mirror);
+                        job.progress = 100;
+                        job.state = "done";
+                    }catch(Throwable t){
+                        job.error = jobErr(t);
+                        job.state = "error";
+                    }
+                }
+            }, "modbrowser-list").start();
+            return obj().put("job", id).toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    @JavascriptInterface
+    public String getJob(String id){
+        try{
+            ModBrowser.Job job = jobs.get(id);
+            if(job == null) return err("NOT_FOUND", "任务不存在");
+            JSONObject o = obj();
+            o.put("state", job.state);
+            o.put("message", job.message == null ? "" : job.message);
+            o.put("progress", job.progress);
+            if("done".equals(job.state)) o.put("result", job.result == null ? "" : job.result);
+            if(job.error != null && !job.error.isEmpty()) o.put("error", job.error);
+            return o.toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    // ---------- on-demand plain text translation (mod descriptions in launcher UI) ----------
+
+    private static final String TR_PREFS = "mod_translate_cache";
+
+    private String trCacheKey(String text){
+        return "t_" + Integer.toHexString(text.hashCode()) + "_" + text.length();
+    }
+
+    private String trCacheGet(String text){
+        try{
+            if(text == null || text.isEmpty()) return "";
+            String v = act.getSharedPreferences(TR_PREFS, Context.MODE_PRIVATE).getString(trCacheKey(text), "");
+            return v == null ? "" : v;
+        }catch(Throwable t){ return ""; }
+    }
+
+    private void trCachePut(String text, String translated){
+        try{
+            if(text == null || text.isEmpty() || translated == null || translated.isEmpty()) return;
+            act.getSharedPreferences(TR_PREFS, Context.MODE_PRIVATE).edit().putString(trCacheKey(text), translated).apply();
+        }catch(Throwable ignored){}
+    }
+
+    @JavascriptInterface
+    public String getCachedTranslation(String text){
+        try{
+            if(text == null || text.trim().isEmpty()) return obj().put("text", "").toString();
+            if(ModBrowser.containsCjk(text) || !text.matches("(?s).*[A-Za-z].*")) return obj().put("text", "").toString();
+            return obj().put("text", trCacheGet(text)).toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    @JavascriptInterface
+    public String startTranslateText(final String text){
+        try{
+            if(text == null || text.trim().isEmpty()) return err("BAD_TEXT", "没有可翻译的文本");
+            final String id = "job-" + (++jobSeq) + "-" + System.currentTimeMillis();
+            final ModBrowser.Job job = new ModBrowser.Job(id);
+            jobs.put(id, job);
+            pruneJobs();
+            new Thread(new Runnable(){
+                public void run(){
+                    try{
+                        String cached = trCacheGet(text);
+                        if(cached != null && !cached.isEmpty()){
+                            JSONObject res = new JSONObject();
+                            res.put("text", cached);
+                            job.result = res.toString();
+                            job.message = "翻译完成（缓存）";
+                            job.progress = 100;
+                            job.state = "done";
+                            return;
+                        }
+                        job.message = "正在翻译简介...";
+                        String translated = ModBrowser.translatePlainText(text, job);
+                        if(translated == null || translated.trim().isEmpty() || translated.equals(text)){
+                            job.error = "翻译接口暂时不可用";
+                            job.state = "error";
+                            return;
+                        }
+                        trCachePut(text, translated);
+                        JSONObject res = new JSONObject();
+                        res.put("text", translated);
+                        job.result = res.toString();
+                        job.message = "翻译完成";
+                        job.progress = 100;
+                        job.state = "done";
+                    }catch(Throwable t){
+                        job.error = jobErr(t);
+                        job.state = "error";
+                    }
+                }
+            }, "mod-translate-text").start();
+            return obj().put("job", id).toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    private void writeModEnabledTrue(String pkg, String modName){
+        if(modName == null || modName.trim().isEmpty()) return;
+        try{
+            File dataDir = filesDir(pkg);
+            File sp = new File(dataDir, "settings.bin");
+            LinkedHashMap<String, SettingsBin.Val> map;
+            if(Fs.exists(sp.getAbsolutePath())){
+                try(InputStream in = Fs.openIn(sp.getAbsolutePath())){ map = SettingsBin.read(in); }
+            }else{
+                map = new LinkedHashMap<>();
+            }
+            String key = "mod-" + modName.toLowerCase(Locale.ROOT).replace(" ", "-") + "-enabled";
+            map.put(key, new SettingsBin.Val(SettingsBin.TYPE_BOOL, Boolean.TRUE));
+            try(OutputStream out = Fs.openOut(sp.getAbsolutePath())){ SettingsBin.write(out, map); }
+        }catch(Throwable ignored){}
+    }
+
+    @JavascriptInterface
+    public String startModDownload(final String pkg, final String repo, final boolean hasJava, final boolean translate){
+        try{
+            if(!hasStorage()) return needStorage();
+            if(pkg == null || pkg.trim().isEmpty()) return err("BAD_PKG", "没有选中实例");
+            if(repo == null || !repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) return err("BAD_REPO", "模组仓库地址无效");
+            final String id = "job-" + (++jobSeq) + "-" + System.currentTimeMillis();
+            final ModBrowser.Job job = new ModBrowser.Job(id);
+            jobs.put(id, job);
+            pruneJobs();
+            new Thread(new Runnable(){
+                public void run(){
+                    File tmp = null;
+                    try{
+                        File cache = act.getCacheDir();
+                        cache.mkdirs();
+                        tmp = new File(cache, "modbrowser_" + id + (hasJava ? ".jar" : ".zip"));
+                        job.message = "准备下载...";
+                        String mirror = ModBrowser.downloadModFile(repo, hasJava, tmp, job);
+                        ModBrowser.TranslateResult tr = null;
+                        if(translate){
+                            job.message = "正在检测并汉化...";
+                            job.progress = -1;
+                            try{
+                                tr = ModBrowser.translateModZip(tmp, job);
+                            }catch(Throwable tt){
+                                tr = new ModBrowser.TranslateResult();
+                                tr.warnings.add("汉化失败: " + jobErr(tt));
+                            }
+                        }
+                        job.message = "正在安装模组...";
+                        job.progress = -1;
+                        File dataDir = filesDir(pkg);
+                        File modsDir = modsDir(pkg);
+                        modsDir.mkdirs();
+                        String tail = repo;
+                        int slash = tail.lastIndexOf('/');
+                        if(slash >= 0) tail = tail.substring(slash + 1);
+                        tail = tail.replaceAll("[^A-Za-z0-9._-]", "_");
+                        if(tail.isEmpty()) tail = "mod";
+                        String fileName = tail + (hasJava ? ".jar" : ".zip");
+                        File dest = new File(modsDir, fileName);
+                        File disabled = new File(disabledModsDir(pkg), fileName);
+                        try{ if(disabled.exists()) disabled.delete(); }catch(Throwable ignored){}
+                        if(dest.exists() && !dest.delete()) throw new IOException("无法覆盖已有模组文件: " + fileName);
+                        try(InputStream in = new FileInputStream(tmp); OutputStream out = new FileOutputStream(dest)){
+                            Fs.copy(in, out);
+                        }
+                        tmp.delete();
+                        tmp = null;
+
+                        String modName = "";
+                        try{
+                            JSONObject meta = readModMeta(dest.getAbsolutePath(), dest.getName(), dest.length(), dest.lastModified(), gameVersion(pkg));
+                            modName = meta.optString("name", "");
+                        }catch(Throwable ignored){}
+                        if(modName != null && !modName.isEmpty()){
+                            writeModEnabledTrue(pkg, modName);
+                        }
+                        markCarrierDirty(pkg);
+
+                        JSONObject res = new JSONObject();
+                        res.put("fileName", dest.getName());
+                        res.put("size", dest.length());
+                        res.put("modName", modName == null ? "" : modName);
+                        res.put("mirror", mirror == null ? "" : mirror);
+                        res.put("translated", translate);
+                        if(tr != null){
+                            res.put("translate", tr.summary());
+                            res.put("bundleHadChinese", tr.bundleHadChinese);
+                            res.put("translatedBundle", tr.translatedBundleCount);
+                            res.put("translatedMeta", tr.translatedMetaCount);
+                            JSONArray wa = new JSONArray();
+                            for(String w : tr.warnings) wa.put(w);
+                            res.put("warnings", wa);
+                        }
+                        job.result = res.toString();
+                        job.message = "已安装：" + dest.getName() + (tr != null ? "（" + tr.summary() + "）" : "");
+                        job.progress = 100;
+                        job.state = "done";
+                    }catch(Throwable t){
+                        job.error = jobErr(t);
+                        job.state = "error";
+                    }finally{
+                        try{ if(tmp != null && tmp.exists()) tmp.delete(); }catch(Throwable ignored){}
+                    }
+                }
+            }, "modbrowser-download").start();
+            return obj().put("job", id).toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+
 
     private final LinkedHashMap<String, Object> defaultSettings = new LinkedHashMap<>();
     {

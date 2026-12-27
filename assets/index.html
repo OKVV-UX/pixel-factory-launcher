@@ -66,6 +66,17 @@ h3{font-size:14px;margin:0 0 6px}
 pre.log{background:#0a0e14;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;line-height:1.45;overflow:auto;max-height:280px;white-space:pre-wrap;word-break:break-all;color:#ffffff;margin:8px 0 0}
 .mod-avatar{width:58px;height:58px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:#0a0e14;border:1px solid var(--border)}
 .mod-avatar-text{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#ffffff}
+.inst-avatar{width:58px;height:58px;border-radius:12px;object-fit:cover;flex:0 0 auto;background:#0a0e14;border:1px solid var(--border)}
+.inst-avatar-text{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#ffffff}
+img.inst-pick-avatar{object-fit:cover;padding:0;background:#0a0e14}
+.inst-edit-avatar{width:68px;height:68px;border-radius:14px;object-fit:cover;flex:0 0 auto;background:#0a0e14;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:#ffffff}
+.ui-input{width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--border);color:#ffffff;border-radius:8px;padding:9px 10px;font-size:14px;outline:none;margin-top:4px}
+.ui-field-label{font-size:12.5px;color:#ffffff;margin-top:10px}
+.lang-toggle{min-width:54px;font-weight:700;letter-spacing:1px}
+.lang-toggle.active{background:var(--accent);color:#000000;border-color:var(--accent)}
+.browser-search{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--border);color:#ffffff;border-radius:8px;padding:9px 10px;font-size:13px;outline:none}
+.browser-select{background:var(--panel2);border:1px solid var(--border);color:#ffffff;border-radius:8px;padding:8px 10px;font-size:12.5px;outline:none;max-width:220px}
+.browser-icon{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;border-radius:11px}
 .mod-desc{font-size:12.5px;line-height:1.55;color:#ffffff;margin-top:6px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
 .mod-extra{margin-top:6px;line-height:1.65}
 .iso-box{padding:10px 12px}
@@ -185,6 +196,19 @@ let CURRENT_TAB = "instances";
 let TAB_LOADED = {};
 let SETTINGS = null;
 let BG_VER = -1;
+let EDIT_INST_ID = "";
+let MOD_BROWSER_OPEN = false;
+let BROWSER_LIST = null;
+let BROWSER_SEARCH = "";
+let BROWSER_MIN_FILTER = "all";
+let BROWSER_LIMIT = 60;
+let BROWSER_MIRROR = "";
+let BROWSER_DL_JOB = null;
+let MOD_TRANSLATE = localStorage.getItem('modTranslate') !== '0';
+let LAST_INSTALLED_MODS = [];
+let SHOW_HIDDEN_MODS = false;
+let TR_SOURCES = {};
+let TR_CACHE = {};
 
 function $(s){ return document.querySelector(s); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -215,6 +239,128 @@ function cleanMcText(s){
 function partName(k){
   return ({saves:"存档",mods:"模组","mods-disabled":"已禁用模组",maps:"地图",schematics:"蓝图",crashes:"崩溃日志",cache:"缓存"})[k] || k;
 }
+/* ---------- on-demand Chinese translation for descriptions shown in the launcher ---------- */
+function hasCjkText(s){ return /[\u3400-\u9fff]/.test(String(s || "")); }
+function hasLatinText(s){ return /[A-Za-z]/.test(String(s || "")); }
+function trEligible(s){
+  if(!MOD_TRANSLATE) return false;
+  const t = String(s || "").trim();
+  return !!t && hasLatinText(t) && !hasCjkText(t);
+}
+function trHash(s){
+  const str = String(s == null ? "" : s);
+  let h = 5381;
+  for(let i = 0; i < str.length; i++) h = (((h << 5) + h) + str.charCodeAt(i)) >>> 0;
+  return h.toString(36) + "_" + str.length;
+}
+function trLocalGet(key){
+  if(Object.prototype.hasOwnProperty.call(TR_CACHE, key)) return TR_CACHE[key];
+  try{
+    const v = localStorage.getItem('trc_' + key);
+    if(v){ TR_CACHE[key] = v; return v; }
+  }catch(e){}
+  return "";
+}
+function trCacheGet(text, key, allowBackend){
+  key = key || trHash(text);
+  let v = trLocalGet(key);
+  if(v) return v;
+  if(allowBackend){
+    try{
+      const r = call("getCachedTranslation", text);
+      if(r && r.ok && r.text){
+        TR_CACHE[key] = r.text;
+        try{ localStorage.setItem('trc_' + key, r.text); }catch(e){}
+        return r.text;
+      }
+    }catch(e){}
+  }
+  return "";
+}
+function trStore(key, text){
+  TR_CACHE[key] = text;
+  try{ localStorage.setItem('trc_' + key, text); }catch(e){}
+}
+function trDescHtml(text, fallback, mutedClass){
+  const raw = String(text == null ? "" : text).trim();
+  if(!raw) return `<div class="mod-desc muted">${esc(fallback || "（该模组没有提供简介）")}</div>`;
+  const key = trHash(raw);
+  TR_SOURCES[key] = raw;
+  let display = raw;
+  let need = false;
+  if(trEligible(raw)){
+    const cached = trLocalGet(key);
+    if(cached) display = cached; else need = true;
+  }
+  return `<div class="mod-desc${need ? '' : ''}" data-tr-key="${esc(key)}"${need ? ' data-tr-need="1"' : ''}${(!need && trEligible(raw)) ? ' data-tr-done="1"' : ''}>${esc(display)}</div>`;
+}
+function applyTranslation(key, translated){
+  trStore(key, translated);
+  try{
+    document.querySelectorAll('.mod-desc[data-tr-key="' + key + '"]').forEach(el => {
+      el.textContent = translated;
+      el.dataset.trDone = '1';
+      delete el.dataset.trBusy;
+      delete el.dataset.trFail;
+      const note = el.parentElement ? el.parentElement.querySelector('.tr-note') : null;
+      if(note) note.textContent = '';
+    });
+  }catch(e){}
+}
+function applyTranslationFailure(key){
+  const src = TR_SOURCES[key] || "";
+  try{
+    document.querySelectorAll('.mod-desc[data-tr-key="' + key + '"]').forEach(el => {
+      if(el.dataset.trBusy === '1' || el.dataset.trFail === '1'){
+        el.textContent = src;
+        el.dataset.trFail = '1';
+        delete el.dataset.trBusy;
+        const note = el.parentElement ? el.parentElement.querySelector('.tr-note') : null;
+        if(note) note.textContent = '翻译失败，已显示原文';
+      }
+    });
+  }catch(e){}
+}
+function trRequest(src, key){
+  const r = call("startTranslateText", src);
+  if(!r || !r.ok){
+    applyTranslationFailure(key);
+    return;
+  }
+  pollJob(r.job, null, (done) => {
+    let translated = "";
+    try{ translated = (JSON.parse(done.result || "{}").text) || ""; }catch(e){}
+    if(translated) applyTranslation(key, translated);
+    else applyTranslationFailure(key);
+  }, () => { applyTranslationFailure(key); });
+}
+function ensureCardTranslated(card){
+  if(!card) return;
+  let nodes;
+  try{ nodes = card.querySelectorAll('.mod-desc[data-tr-key]'); }catch(e){ nodes = []; }
+  for(const el of nodes){
+    const key = el.dataset.trKey;
+    const src = TR_SOURCES[key] || "";
+    if(!src || !trEligible(src)) continue;
+    if(el.dataset.trDone === '1' || el.dataset.trBusy === '1') continue;
+    const cached = trCacheGet(src, key, true);
+    if(cached){
+      el.textContent = cached;
+      el.dataset.trDone = '1';
+      const note = el.parentElement ? el.parentElement.querySelector('.tr-note') : null;
+      if(note) note.textContent = '';
+      continue;
+    }
+    el.dataset.trBusy = '1';
+    el.textContent = '正在翻译简介…';
+    trRequest(src, key);
+  }
+}
+function toggleModCard(card, ev){
+  if(ev && ev.target && ev.target.closest && ev.target.closest('button')) return;
+  const open = card.classList.toggle('open');
+  if(open) ensureCardTranslated(card);
+}
 function call(fn){
   try{
     const r = window.And[fn].apply(window.And, Array.prototype.slice.call(arguments, 1));
@@ -242,10 +388,12 @@ function closeUiModal(){
   const m = document.getElementById("uiModalMask");
   if(m) m.classList.remove("show");
   UI_MODAL_RESOLVE = null;
+  EDIT_INST_ID = "";
 }
 function resolveModal(val){
   const r = UI_MODAL_RESOLVE;
   UI_MODAL_RESOLVE = null;
+  EDIT_INST_ID = "";
   const m = document.getElementById("uiModalMask");
   if(m) m.classList.remove("show");
   if(r) r(val);
@@ -381,6 +529,91 @@ function importApk(){
   const r = call("importApk");
   if(!r.ok){ toast(r.error || "无法打开文件选择器", true); }
 }
+function instDisplayName(it){
+  if(!it) return "";
+  return it.customName || it.label || it.fileName || it.pkg || it.id || "";
+}
+function instAvatarHtml(it, cls){
+  const name = instDisplayName(it) || "?";
+  if(it && it.avatar){
+    return `<img class="${cls}" src="${it.avatar}" alt="">`;
+  }
+  const initial = esc((name.trim().charAt(0) || "?"));
+  if(cls === "inst-pick-avatar") return `<div class="${cls}">${initial}</div>`;
+  return `<div class="${cls} inst-avatar-text">${initial}</div>`;
+}
+function refreshEditAvatar(){
+  const id = EDIT_INST_ID;
+  if(!id) return;
+  const box = document.getElementById("instEditAvatarBox");
+  if(!box) return;
+  const r = call("listApkInstances");
+  if(!r.ok) return;
+  const it = (r.instances || []).find(x => (x.id || x.pkg) === id);
+  if(it) box.innerHTML = instAvatarHtml(it, "inst-edit-avatar");
+}
+async function editInstanceInfo(key){
+  const it = (INSTANCES || []).find(x => (x.id || x.pkg) === key);
+  if(!it){ toast("找不到实例", true); return; }
+  EDIT_INST_ID = key;
+  UI_MODAL_RESOLVE = null;
+  const mask = document.getElementById("uiModalMask");
+  document.getElementById("uiModalTitle").textContent = "编辑详细信息";
+  const body = document.getElementById("uiModalBody");
+  body.innerHTML = `
+    <div class="inst-edit-top">
+      <div id="instEditAvatarBox">${instAvatarHtml(it, 'inst-edit-avatar')}</div>
+      <div class="grow">
+        <div class="small muted">头像仅显示在启动器里，不会改动 APK 或游戏数据</div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <button class="btn sm blue" onclick="pickInstanceAvatar()">选择图片</button>
+          <button class="btn sm" onclick="clearInstanceAvatar()">恢复默认</button>
+        </div>
+      </div>
+    </div>
+    <div class="ui-field-label">显示名称</div>
+    <input class="ui-input" id="instEditName" maxlength="40" placeholder="${esc(it.label || it.fileName || '')}" value="${esc(it.customName || '')}">
+    <div class="small muted" style="margin-top:10px">修改只保存在启动器配置里：用于改名、换头像，不会改动 APK 文件或游戏内部代码与数据。</div>`;
+  const actions = document.getElementById("uiModalActions");
+  actions.innerHTML = "";
+  const cancel = document.createElement("button");
+  cancel.className = "btn";
+  cancel.textContent = "取消";
+  cancel.onclick = () => closeUiModal();
+  const save = document.createElement("button");
+  save.className = "btn pri";
+  save.textContent = "保存";
+  save.onclick = () => saveInstanceInfo();
+  actions.appendChild(cancel);
+  actions.appendChild(save);
+  mask.classList.add("show");
+}
+function pickInstanceAvatar(){
+  if(!EDIT_INST_ID) return;
+  callVoid("pickInstanceAvatar", EDIT_INST_ID);
+}
+async function clearInstanceAvatar(){
+  if(!EDIT_INST_ID) return;
+  const r = call("clearInstanceAvatar", EDIT_INST_ID);
+  if(!r.ok){ toast(r.error || "恢复默认头像失败", true); return; }
+  refreshEditAvatar();
+  if(CURRENT_TAB === "instances") loadInstances();
+  updateLandscapeDock();
+  renderInstancePicker();
+  toast("已恢复默认头像");
+}
+async function saveInstanceInfo(){
+  if(!EDIT_INST_ID) return;
+  const nameEl = document.getElementById("instEditName");
+  const r = call("saveInstanceInfo", EDIT_INST_ID, nameEl ? nameEl.value : "");
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  closeUiModal();
+  for(const n of ["mods", "graphics", "diag", "settings"]) TAB_LOADED[tabCacheKey(n)] = false;
+  toast("已保存实例信息（仅启动器显示）");
+  await loadInstances();
+  updateLandscapeDock();
+  renderInstancePicker();
+}
 async function loadInstances(){
   const el = $("#view-instances");
   loading(el, "读取已导入的安装包...");
@@ -415,16 +648,19 @@ async function loadInstances(){
     const pkg = it.pkg || "";
     const key = it.id || pkg || "";
     const sel = key && key === SELECTED;
-    const initial = esc((it.label || it.fileName || "?").trim().charAt(0) || "?");
+    const displayName = instDisplayName(it);
     let status = '<span class="badge ok">载体就绪</span>';
     if(it.error) status = '<span class="badge bad">解析失败</span>';
     else if(it.installed) status = it.upToDate ? '<span class="badge ok">已安装</span>' : '<span class="badge warn">已安装旧版本</span>';
     if(!it.error && !it.installed) status = '<span class="badge ok">载体就绪（未安装）</span>';
     h += `<div class="card ${sel ? 'sel' : ''}">
+      <div class="row" style="justify-content:flex-end;margin:-2px 0 4px">
+        <button class="btn sm" onclick="editInstanceInfo('${jsq(key)}')">编辑详细信息</button>
+      </div>
       <div class="mod-head">
-        <div class="mod-avatar mod-avatar-text">${initial}</div>
+        ${instAvatarHtml(it, 'inst-avatar')}
         <div class="grow" style="min-width:0">
-          <div class="title">${esc(it.label || it.fileName)} ${status} ${sel ? '<span class="badge ok">当前</span>' : ''}</div>
+          <div class="title">${esc(displayName)} ${status} ${sel ? '<span class="badge ok">当前</span>' : ''}</div>
           <div class="small muted">包名：${esc(pkg || "未知")}</div>
           <div class="small muted">版本 ${esc(prettyVersion(it.versionName || "未知"))} ${it.gameVersion ? '（构建 ' + esc(it.gameVersion) + '）' : ''} · ${fmtBytes(it.size)}</div>
           ${it.installed ? `<div class="small muted">已安装版本 ${esc(prettyVersion(it.installedVersionName || "未知"))}（${esc(it.installedVersionCode)}）</div>` : ''}
@@ -451,7 +687,7 @@ function copyLogs(){
 function selectedName(){
   const it = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
   if(!it) return SELECTED;
-  const name = it.label || it.fileName || it.pkg || SELECTED;
+  const name = instDisplayName(it) || SELECTED;
   const ver = it.gameVersion ? (' · 构建 ' + it.gameVersion) : (it.versionName ? (' · ' + it.versionName) : '');
   return name + ver;
 }
@@ -461,7 +697,7 @@ function updateLandscapeDock(){
   if(!nameEl || !btn) return;
   const list = (INSTANCES || []).filter(x => x.id || x.pkg);
   const cur = list.find(x => (x.id || x.pkg) === SELECTED);
-  nameEl.textContent = cur ? (cur.label || cur.fileName || cur.id) : (list.length ? "《当前实例》" : "暂无实例");
+  nameEl.textContent = cur ? (instDisplayName(cur) || cur.id) : (list.length ? "《当前实例》" : "暂无实例");
   const usable = cur && !cur.error;
   btn.disabled = !usable;
   btn.style.opacity = usable ? "1" : ".5";
@@ -483,10 +719,10 @@ function renderInstancePicker(){
   for(const it of list){
     const key = it.id || it.pkg;
     const sel = key === SELECTED;
-    const name = it.label || it.fileName || key;
+    const name = instDisplayName(it) || key;
     const sub = (it.pkg || "") + (it.gameVersion ? (" · 构建 " + it.gameVersion) : (it.versionName ? (" · " + it.versionName) : "")) + (it.error ? " · 解析失败" : "");
     h += `<div class="inst-pick-item ${sel ? 'sel' : ''}" onclick="pickLandscapeInstance('${jsq(key)}')">
-      <div class="inst-pick-avatar">${esc((name.trim().charAt(0) || "?"))}</div>
+      ${instAvatarHtml(it, 'inst-pick-avatar')}
       <div class="grow" style="min-width:0"><div class="inst-pick-name">${esc(name)}</div><div class="inst-pick-sub">${esc(sub)}</div></div>
       ${sel ? '<span class="inst-pick-badge">当前</span>' : ''}
     </div>`;
@@ -638,7 +874,7 @@ function modBadges(m, extra){
 }
 function modDetail(m){
   const desc = cleanMcText(m.description || '').trim();
-  let h = desc ? `<div class="mod-desc">${esc(desc)}</div>` : '<div class="mod-desc muted">该模组没有提供简介。</div>';
+  let h = trDescHtml(desc, '该模组没有提供简介。') + '<div class="small muted tr-note" style="margin-top:2px"></div>';
   h += `<div class="mod-extra small muted">
     <span>作者：${esc(cleanMcText(m.author) || '未知')}</span> · <span>版本：${esc(m.version || '未知')}</span> · <span>类型：${m.java ? '代码模组' : '脚本或内容模组'}</span><br>
     <span>最低游戏版本：${esc(m.minGameVersion || '未声明')}</span> · <span>当前构建：${esc(m.gameVersion || '未知')}</span> · <span>兼容：${m.compatible === false ? '不兼容' : (m.compatible === true ? '兼容' : '未知')}</span>
@@ -648,9 +884,26 @@ function modDetail(m){
   </div>`;
   return h;
 }
+function installedModCardHtml(m){
+  return `<div class="card mod-card" onclick="toggleModCard(this, event)">
+    <div class="mod-head">
+      ${modAvatar(m)}
+      <div class="grow" style="min-width:0">
+        <div class="title">${esc(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
+        <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · 点按卡片查看详细介绍</div>
+      </div>
+    </div>
+    <div class="mod-details">${modDetail(m)}</div>
+    <div class="row mod-actions" style="margin-top:8px;justify-content:flex-end" onclick="event.stopPropagation()">
+      <button class="btn sm ${m.enabled ? '' : 'pri'}" onclick="toggleMod('${jsq(m.fileName)}', ${m.enabled ? 'false' : 'true'}, '${jsq(m.name || '')}')">${m.enabled ? '禁用' : '启用'}</button>
+      <button class="btn sm danger" onclick="deleteMod('${jsq(m.fileName)}', ${m.enabled ? 'false' : 'true'})">删除</button>
+    </div>
+  </div>`;
+}
 async function loadMods(){
   const el = $("#view-mods");
   if(!SELECTED){ markTabFailed("mods"); el.innerHTML = '<div class="empty">请先在“实例”页选择一个实例</div>'; return; }
+  if(MOD_BROWSER_OPEN){ await loadModBrowserView(false); return; }
   loading(el, "读取模组信息...");
   await sleep(20);
   const r = call("listMods", SELECTED);
@@ -669,27 +922,22 @@ async function loadMods(){
     el.innerHTML = h; return;
   }
   const allMods = r.mods || [];
+  LAST_INSTALLED_MODS = allMods;
   const hidden = ISO ? allMods.filter(m => m.compatible === false) : [];
   const mods = ISO ? allMods.filter(m => m.compatible !== false) : allMods;
   let h = `<div class="section-title">当前实例 ${esc(selectedName())}</div>`;
-  h += `<div class="row" style="margin-bottom:8px"><div class="grow small muted">当前模组目录：<span class="mono">${esc(r.modsDir)}</span></div><button class="btn sm" onclick="loadTab('mods', true)">刷新</button></div>`;
-  if(hidden.length) h += `<div class="small muted" style="margin-bottom:8px">版本隔离已开启，已隐藏 ${hidden.length} 个不兼容当前版本的模组（可在“设置”中关闭版本隔离）。</div>`;
-  if(!mods.length) h += '<div class="empty">' + (allMods.length ? '当前版本下没有兼容的模组' : '模组目录为空') + '</div>';
-  for(const m of mods){
-    h += `<div class="card mod-card" onclick="this.classList.toggle('open')">
-      <div class="mod-head">
-        ${modAvatar(m)}
-        <div class="grow" style="min-width:0">
-          <div class="title">${esc(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
-          <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · 点按卡片查看详细介绍</div>
-        </div>
-      </div>
-      <div class="mod-details">${modDetail(m)}</div>
-      <div class="row mod-actions" style="margin-top:8px;justify-content:flex-end" onclick="event.stopPropagation()">
-        <button class="btn sm ${m.enabled ? '' : 'pri'}" onclick="toggleMod('${jsq(m.fileName)}', ${m.enabled ? 'false' : 'true'}, '${jsq(m.name || '')}')">${m.enabled ? '禁用' : '启用'}</button>
-        <button class="btn sm danger" onclick="deleteMod('${jsq(m.fileName)}', ${m.enabled ? 'false' : 'true'})">删除</button>
-      </div>
-    </div>`;
+  h += `<div class="row" style="margin-bottom:8px;gap:6px"><div class="grow small muted">当前模组目录：<span class="mono">${esc(r.modsDir)}</span></div><button class="btn sm blue" onclick="openModBrowser()">下载</button><button class="btn sm" onclick="loadTab('mods', true)">刷新</button></div>`;
+  if(hidden.length){
+    const prevGv = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
+    h += `<div class="row" style="margin-bottom:8px;gap:8px;align-items:center"><div class="grow small muted">版本隔离已开启，已隐藏 ${hidden.length} 个不兼容当前版本的模组${hidden.slice(0,3).map(x => ' ' + esc(cleanMcText(x.displayName) || cleanMcText(x.name) || x.fileName)).join('、')}${hidden.length > 3 ? ' 等' : ''}（当前构建 ${esc((prevGv && prevGv.gameVersion) || '未知')}；可在“设置”中关闭版本隔离）。</div><button class="btn sm" onclick="SHOW_HIDDEN_MODS=!SHOW_HIDDEN_MODS; loadMods();">${SHOW_HIDDEN_MODS ? '收起不兼容' : '查看不兼容'}</button></div>`;
+  }else if(ISO){
+    h += `<div class="small muted" style="margin-bottom:8px">版本隔离已开启，只显示兼容当前版本（构建 ${esc(((INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED) || {}).gameVersion || '未知')}）的模组；可在“设置”中关闭。</div>`;
+  }
+  if(!mods.length) h += '<div class="empty">' + (allMods.length ? '当前版本下没有兼容的模组' + (hidden.length ? '（点击“查看不兼容”可显示被版本隔离隐藏的模组）' : '') : '模组目录为空') + '</div>';
+  for(const m of mods) h += installedModCardHtml(m);
+  if(hidden.length && SHOW_HIDDEN_MODS){
+    h += `<div class="section-title">不兼容当前版本（${hidden.length} 个，已被版本隔离隐藏）</div>`;
+    for(const m of hidden) h += installedModCardHtml(m);
   }
   h += '<div class="section-title">从导入来源目录导入</div>';
   const s = call("listSourceMods", SELECTED);
@@ -702,7 +950,7 @@ async function loadMods(){
     if(hiddenSrc.length) h += `<div class="small muted" style="margin-bottom:8px">版本隔离已隐藏 ${hiddenSrc.length} 个不兼容当前版本的来源模组。</div>`;
     if(!src.length) h += '<div class="empty">' + (allSrc.length ? '来源目录没有兼容当前版本的模组' : '来源目录没有 .zip / .jar 模组') + '</div>';
     for(const m of src){
-      h += `<div class="card mod-card" onclick="this.classList.toggle('open')">
+      h += `<div class="card mod-card" onclick="toggleModCard(this, event)">
         <div class="mod-head">
           ${modAvatar(m)}
           <div class="grow" style="min-width:0">
@@ -736,6 +984,377 @@ async function importMod(srcPath){
   if(!r.ok){ toast(r.error || "导入失败", true); return; }
   toast("已导入: " + r.fileName + " (" + fmtBytes(r.size) + ")");
   loadMods();
+}
+
+/* ---------- mod browser (GitHub + mirrors + auto localization) ---------- */
+function versionTuple(s){
+  const m = String(s == null ? "" : s).match(/\d+(?:\.\d+)?/);
+  if(!m) return null;
+  const p = m[0].split(".");
+  return [parseInt(p[0], 10) || 0, parseInt(p[1] || "0", 10) || 0];
+}
+function versionCompatible(gameVer, minVer){
+  const a = versionTuple(gameVer), b = versionTuple(minVer);
+  if(!a || !b) return true;
+  return a[0] > b[0] || (a[0] === b[0] && a[1] >= b[1]);
+}
+function pollJob(jobId, onUpdate, onDone, onError){
+  let finished = false;
+  const timer = setInterval(() => {
+    if(finished) return;
+    const r = call("getJob", jobId);
+    if(!r.ok){
+      finished = true;
+      clearInterval(timer);
+      if(onError) onError(r.error || "任务失败");
+      return;
+    }
+    if(onUpdate) onUpdate(r);
+    if(r.state === "done"){
+      finished = true;
+      clearInterval(timer);
+      if(onDone) onDone(r);
+    }else if(r.state === "error"){
+      finished = true;
+      clearInterval(timer);
+      if(onError) onError(r.error || r.message || "任务失败");
+    }
+  }, 450);
+  return timer;
+}
+function openModBrowser(){
+  MOD_BROWSER_OPEN = true;
+  BROWSER_LIST = null;
+  BROWSER_SEARCH = "";
+  BROWSER_MIN_FILTER = "all";
+  BROWSER_LIMIT = 60;
+  BROWSER_MIRROR = "";
+  BROWSER_DL_JOB = null;
+  loadModBrowserView(true);
+}
+function closeModBrowser(){
+  MOD_BROWSER_OPEN = false;
+  BROWSER_LIST = null;
+  BROWSER_DL_JOB = null;
+  loadMods();
+}
+function toggleModTranslate(){
+  MOD_TRANSLATE = !MOD_TRANSLATE;
+  localStorage.setItem('modTranslate', MOD_TRANSLATE ? '1' : '0');
+  const b = document.getElementById("modTranslateBtn");
+  if(b) b.classList.toggle('active', MOD_TRANSLATE);
+  const st = document.getElementById("modTrState");
+  if(st) st.textContent = MOD_TRANSLATE ? '开启' : '关闭';
+  if(SELECTED){
+    TAB_LOADED[tabCacheKey("mods")] = false;
+    TAB_LOADED[tabCacheKey("settings")] = false;
+  }
+  toast("自动汉化/英文简介翻译：" + (MOD_TRANSLATE ? '开启' : '关闭'));
+}
+function openBrowserRepo(repo){
+  callVoid("openUrl", "https://github.com/" + repo);
+}
+function updateBrowserStatus(msg){
+  const el = document.getElementById("modBrowserStatus");
+  if(el) el.textContent = msg || "";
+}
+function modVersionLabel(v){
+  return String(v == null ? '' : v).trim();
+}
+function browserMinOptions(gv){
+  const vals = new Set();
+  for(const m of (BROWSER_LIST || [])){
+    const v = modVersionLabel(m.minGameVersion);
+    if(v) vals.add(v);
+  }
+  const sorted = Array.from(vals).sort((a, b) => {
+    const ta = versionTuple(a) || [0, 0], tb = versionTuple(b) || [0, 0];
+    return tb[0] - ta[0] || tb[1] - ta[1] || String(b).localeCompare(String(a));
+  });
+  const sel = v => BROWSER_MIN_FILTER === v ? ' selected' : '';
+  let h = `<option value="all"${sel('all')}>最低版本：全部</option>`;
+  if(gv){
+    h += `<option value="compat"${sel('compat')}>最低版本：兼容当前构建</option>`;
+    h += `<option value="incompat"${sel('incompat')}>最低版本：不兼容当前构建</option>`;
+  }
+  for(const v of sorted) h += `<option value="min:${esc(v)}"${sel('min:' + v)}>最低版本：${esc(v)}</option>`;
+  h += `<option value="none"${sel('none')}>最低版本：未声明</option>`;
+  return h;
+}
+function renderModBrowserShell(){
+  const el = $("#view-mods");
+  if(!el) return;
+  const cur = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
+  const gv = cur ? (cur.gameVersion || "") : "";
+  let h = `<div class="section-title">模组下载（游戏内模组浏览器 GitHub）</div>
+  <div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+    <button class="btn sm" onclick="closeModBrowser()">← 返回已安装</button>
+    <div class="grow"></div>
+    <button class="btn sm" onclick="loadModBrowserView(true)">刷新列表</button>
+  </div>
+  <div class="small muted" style="margin-bottom:8px">当前实例构建：${esc(gv || '未知')} · 下载与自动汉化设置已移至“设置”页</div>
+  <div class="row" style="margin-bottom:8px;gap:8px;flex-wrap:wrap">
+    <input class="browser-search" id="modBrowserSearch" placeholder="搜索模组 / 作者 / 仓库 / 简介（支持模糊匹配、多关键词）" value="${esc(BROWSER_SEARCH)}" oninput="onBrowserSearch(this.value)">
+    <select class="browser-select" id="modMinFilter" onchange="onBrowserMinFilter(this.value)" title="按模组最低游戏版本筛选">${browserMinOptions(gv)}</select>
+  </div>
+  <div id="modBrowserStatus" class="small muted" style="margin-bottom:8px"></div>
+  <div id="modBrowserList"></div>`;
+  el.innerHTML = h;
+}
+function onBrowserSearch(v){
+  BROWSER_SEARCH = v || "";
+  BROWSER_LIMIT = 60;
+  renderBrowserList();
+}
+function onBrowserMinFilter(v){
+  BROWSER_MIN_FILTER = v || "all";
+  BROWSER_LIMIT = 60;
+  renderBrowserList();
+}
+function fuzzyNorm(s){
+  return String(s == null ? "" : s).toLowerCase().replace(/[\s\-_.,:;!?'"`~@#$%^&*()+=\[\]{}<>\/\\|]+/g, "");
+}
+function fuzzySubseq(needle, hay){
+  if(!needle) return true;
+  let i = 0;
+  for(let j = 0; j < hay.length && i < needle.length; j++){
+    if(hay.charAt(j) === needle.charAt(i)) i++;
+  }
+  return i === needle.length;
+}
+function fuzzyFieldScore(tok, raw){
+  const hay = String(raw == null ? "" : raw).toLowerCase();
+  if(!hay) return 0;
+  const nt = fuzzyNorm(tok), nh = fuzzyNorm(raw);
+  if(!nt || !nh) return 0;
+  if(hay === tok || nh === nt) return 100;
+  if(hay.startsWith(tok) || nh.startsWith(nt)) return 80;
+  if(hay.includes(tok) || nh.includes(nt)) return 60;
+  if(nt.length >= 3 && nh.length >= nt.length && fuzzySubseq(nt, nh)) return 30;
+  return 0;
+}
+function fuzzyModScore(m, toks){
+  const fields = [
+    [m.name || "", 1.3],
+    [m.repo || "", 1.2],
+    [m.author || "", 1.0],
+    [m.description || "", 0.8]
+  ];
+  let total = 0;
+  for(const tok of toks){
+    let best = 0;
+    for(const f of fields){
+      const sc = fuzzyFieldScore(tok, cleanMcText(f[0])) * f[1];
+      if(sc > best) best = sc;
+    }
+    if(best <= 0) return 0;
+    total += best;
+  }
+  return total;
+}
+function browserIconError(img, iconName){
+  if(!img.dataset.step){
+    img.dataset.step = '1';
+    img.src = 'https://gh-proxy.com/https://raw.githubusercontent.com/Anuken/MindustryMods/master/icons/' + iconName;
+  }else{
+    img.style.display = 'none';
+  }
+}
+function renderBrowserList(){
+  const box = $("#modBrowserList");
+  if(!box) return;
+  let arr = (BROWSER_LIST || []).slice();
+  const cur = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
+  const gv = cur ? (cur.gameVersion || "") : "";
+  const filter = BROWSER_MIN_FILTER || "all";
+  let filterLabel = "";
+  if(filter === "compat" && gv){
+    arr = arr.filter(m => versionCompatible(gv, m.minGameVersion));
+    filterLabel = "兼容当前构建 " + gv;
+  }else if(filter === "incompat" && gv){
+    arr = arr.filter(m => !versionCompatible(gv, m.minGameVersion));
+    filterLabel = "不兼容当前构建 " + gv;
+  }else if(filter === "none"){
+    arr = arr.filter(m => !String(m.minGameVersion || "").trim());
+    filterLabel = "未声明最低版本";
+  }else if(filter.indexOf("min:") === 0){
+    const want = filter.slice(4);
+    arr = arr.filter(m => String(m.minGameVersion || "").trim() === want);
+    filterLabel = "最低版本 " + want;
+  }
+  const q = (BROWSER_SEARCH || "").trim();
+  if(q){
+    const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const scored = [];
+    for(const m of arr){
+      const sc = fuzzyModScore(m, toks);
+      if(sc > 0) scored.push({m: m, sc: sc});
+    }
+    scored.sort((a, b) => (b.sc - a.sc) || ((Number(b.m.stars) || 0) - (Number(a.m.stars) || 0)));
+    arr = scored.map(x => x.m);
+  }else{
+    arr.sort((a, b) => (Number(b.stars) || 0) - (Number(a.stars) || 0));
+  }
+  const installedByRepo = {};
+  for(const im of (LAST_INSTALLED_MODS || [])){
+    if(im && im.repo) installedByRepo[String(im.repo).toLowerCase()] = im;
+  }
+  let h = `<div class="small muted" style="margin-bottom:8px">共 ${arr.length} 个模组${q ? '（模糊搜索）' : ''}${filterLabel ? ' · ' + esc(filterLabel) : ''} · 按${q ? '相关度+星标' : '星标'}排序 · 已显示 ${Math.min(BROWSER_LIMIT, arr.length)} 个</div>`;
+  if(!arr.length){
+    h += '<div class="empty">没有匹配的模组</div>';
+    box.innerHTML = h;
+    return;
+  }
+  const shown = arr.slice(0, BROWSER_LIMIT);
+  for(const m of shown){
+    const repo = String(m.repo || "");
+    const name = cleanMcText(m.name || repo);
+    const author = cleanMcText(m.author || "未知").replace(/\n/g, " ");
+    const desc = cleanMcText(m.description || "").trim();
+    const installed = installedByRepo[repo.toLowerCase()];
+    const minV = String(m.minGameVersion || "");
+    let badges = "";
+    if(installed) badges += '<span class="badge ok">已安装</span>';
+    if(m.hasJava) badges += '<span class="badge">代码模组</span>';
+    if(minV && gv && !versionCompatible(gv, minV)) badges += '<span class="badge warn">需 ' + esc(minV) + '</span>';
+    const initial = esc((name.trim().charAt(0) || "?"));
+    const iconName = repo.replace(/\//g, "_");
+    const iconHtml = m.hasIcon ? `<img class="browser-icon" src="https://ghproxy.net/https://raw.githubusercontent.com/Anuken/MindustryMods/master/icons/${encodeURIComponent(iconName)}" onerror="browserIconError(this,'${jsq(iconName)}')" alt="">` : '';
+    const downloading = BROWSER_DL_JOB && BROWSER_DL_JOB.repo === repo;
+    h += `<div class="card mod-card" onclick="toggleModCard(this, event)">
+      <div class="mod-head">
+        <div class="mod-avatar mod-avatar-text" style="position:relative;overflow:hidden">${initial}${iconHtml}</div>
+        <div class="grow" style="min-width:0">
+          <div class="title">${esc(name)} ${badges}</div>
+          <div class="small muted">作者：${esc(author)} · ⭐ ${Number(m.stars) || 0} · 最低版本：${esc(minV || '未声明')}</div>
+          <div class="small muted">仓库：${esc(repo)} · 点按卡片展开简介</div>
+        </div>
+      </div>
+      <div class="mod-details">
+        ${trDescHtml(desc, '（该模组没有提供简介）')}
+        <div class="small muted tr-note" style="margin-top:2px"></div>
+      </div>
+      <div class="row mod-actions" style="margin-top:8px;justify-content:flex-end;gap:6px" onclick="event.stopPropagation()">
+        <button class="btn sm blue" onclick="openBrowserRepo('${jsq(repo)}')">GitHub</button>
+        <button class="btn sm pri" ${downloading ? 'disabled' : ''} onclick="downloadBrowserMod('${jsq(repo)}', ${m.hasJava ? 'true' : 'false'})">${downloading ? '下载中…' : (installed ? '重新下载' : '下载')}</button>
+      </div>
+    </div>`;
+  }
+  if(shown.length < arr.length){
+    h += `<button class="btn blue block" onclick="BROWSER_LIMIT += 60; renderBrowserList();">加载更多（剩余 ${arr.length - shown.length} 个）</button>`;
+  }
+  box.innerHTML = h;
+}
+async function loadModBrowserView(force){
+  if(!SELECTED){
+    const el = $("#view-mods");
+    if(el) el.innerHTML = '<div class="empty">请先在“实例”页选择一个实例</div>';
+    return;
+  }
+  try{
+    const ir = call("listMods", SELECTED);
+    if(ir.ok) LAST_INSTALLED_MODS = ir.mods || [];
+  }catch(e){}
+  if(BROWSER_LIST && !force){
+    renderModBrowserShell();
+    renderBrowserList();
+    return;
+  }
+  renderModBrowserShell();
+  const box = $("#modBrowserList");
+  if(box) box.innerHTML = '<div class="empty"><span class="spinner"></span>正在获取 GitHub 模组列表（自动尝试镜像源）...</div>';
+  const r = call("startBrowserModsLoad", !!force);
+  if(!r.ok){
+    if(box) box.innerHTML = '<div class="empty">加载失败：' + esc(r.error || "无法开始加载") + '</div>';
+    return;
+  }
+  pollJob(r.job, (up) => {
+    const b = $("#modBrowserList");
+    if(b && !BROWSER_LIST) b.innerHTML = '<div class="empty"><span class="spinner"></span>' + esc(up.message || "加载中...") + '</div>';
+  }, (done) => {
+    try{
+      const arr = JSON.parse(done.result || "[]");
+      BROWSER_LIST = Array.isArray(arr) ? arr : [];
+      BROWSER_MIRROR = done.message || "";
+      BROWSER_LIMIT = 60;
+      renderModBrowserShell();
+      renderBrowserList();
+    }catch(e){
+      const b = $("#modBrowserList");
+      if(b) b.innerHTML = '<div class="empty">模组列表解析失败：' + esc(String(e)) + '<br><br><button class="btn pri" onclick="loadModBrowserView(true)">重试</button></div>';
+    }
+  }, (err) => {
+    const b = $("#modBrowserList");
+    if(b) b.innerHTML = '<div class="empty">加载失败：' + esc(err) + '<br><br><button class="btn pri" onclick="loadModBrowserView(true)">重试</button></div>';
+  });
+}
+function downloadBrowserMod(repo, hasJava){
+  if(BROWSER_DL_JOB){
+    toast("已有下载任务进行中，请稍候", true);
+    return;
+  }
+  const r = call("startModDownload", SELECTED, repo, !!hasJava, !!MOD_TRANSLATE);
+  if(!r.ok){
+    toast(r.error || "无法开始下载", true);
+    return;
+  }
+  BROWSER_DL_JOB = { repo: repo, job: r.job };
+  updateBrowserStatus("准备下载 " + repo + " ...");
+  renderBrowserList();
+  pollJob(r.job, (up) => {
+    updateBrowserStatus((up.message || "正在下载...") + (up.progress >= 0 && up.progress < 100 ? (" " + up.progress + "%") : ""));
+  }, (done) => {
+    let msg = done.message || "下载完成";
+    let res = {};
+    try{
+      res = JSON.parse(done.result || "{}");
+      msg = "已下载并安装：" + (res.fileName || repo);
+      if(res.translate) msg += " · " + res.translate;
+      if(res.mirror) msg += " · 下载源：" + res.mirror;
+      if(res.warnings && res.warnings.length) msg += " · 警告：" + res.warnings.join("; ");
+    }catch(e){}
+    BROWSER_DL_JOB = null;
+    let installed = null;
+    let ir = null;
+    try{
+      ir = call("listMods", SELECTED);
+      if(ir && ir.ok){
+        LAST_INSTALLED_MODS = ir.mods || [];
+        installed = (LAST_INSTALLED_MODS || []).find(x => x && x.fileName === res.fileName) || null;
+      }
+    }catch(e){}
+    if(installed && installed.compatible === false && ISO){
+      const minv = installed.minGameVersion || "未声明";
+      const build = installed.gameVersion || "未知";
+      msg += ` · 该模组最低版本 ${minv} 高于当前构建 ${build}，版本隔离已将其隐藏`;
+      updateBrowserStatus(msg);
+      toast(msg);
+      renderBrowserList();
+      setTimeout(async () => {
+        const ok = await uiConfirm("已下载并安装：" + (res.fileName || repo) + "\n但该模组最低版本为 " + minv + "，高于当前实例构建 " + build + "，版本隔离已将其隐藏，所以“已安装”列表暂时看不到它。\n是否关闭版本隔离并返回已安装列表查看？", "关闭隔离并查看", "保持隐藏");
+        if(ok){
+          ISO = false;
+          localStorage.setItem('iso', '0');
+          SHOW_HIDDEN_MODS = false;
+          if(SELECTED){
+            TAB_LOADED[tabCacheKey("mods")] = false;
+            TAB_LOADED[tabCacheKey("settings")] = false;
+          }
+          closeModBrowser();
+        }
+      }, 200);
+      return;
+    }
+    toast(msg);
+    updateBrowserStatus(msg);
+    TAB_LOADED[tabCacheKey("mods")] = false;
+    renderBrowserList();
+  }, (err) => {
+    BROWSER_DL_JOB = null;
+    updateBrowserStatus("下载失败：" + err);
+    toast("下载失败：" + err, true);
+    renderBrowserList();
+  });
 }
 
 /* ---------- saves / backups ---------- */
@@ -1023,6 +1642,16 @@ async function loadSettings(){
     <input type="checkbox" ${ISO ? 'checked' : ''} onchange="toggleIso(this.checked)">
     <div class="grow"><b>版本隔离</b><div class="small muted">只显示兼容当前实例构建号的模组（模组最低游戏版本 ≤ 当前构建）；关闭后显示全部模组。</div></div>
   </label></div>`;
+  const curInst = (INSTANCES || []).find(x => (x.id || x.pkg) === SELECTED);
+  const curGv = curInst ? (curInst.gameVersion || "") : "";
+  h += `<div class="card iso-box">
+    <div class="row">
+      <div class="grow"><b>自动汉化 / 英文简介翻译（文/英）</b><div class="small muted">当前状态：<b id="modTrState">${MOD_TRANSLATE ? '开启' : '关闭'}</b>（点击右侧“文/英”切换）</div></div>
+      <button id="modTranslateBtn" class="btn sm lang-toggle ${MOD_TRANSLATE ? 'active' : ''}" onclick="toggleModTranslate()" title="切换自动汉化与英文简介翻译">文/英</button>
+    </div>
+    <div class="small muted" style="margin-top:8px">下载源：GitHub 与镜像自动切换${BROWSER_MIRROR ? ' · 当前列表：' + esc(BROWSER_MIRROR) : ''}${SELECTED ? ' · 当前实例构建：' + esc(curGv || '未知') : ''}</div>
+    <div class="small muted" style="margin-top:6px">开启后下载模组会检测 bundles：已有中文则不改；没有则检测其他语言文件翻译生成 bundle_zh_CN，并把 mod.json / mod.hjson / plugin.json 的英文简介改成中文。浏览列表、已安装和来源模组中的英文简介在展开卡片时也会自动翻译成中文（结果会缓存）；关闭后全部保持原文。修改只作用于下载到启动器里的模组文件。</div>
+  </div>`;
   let bigcore = false;
   let carrierFast = false;
   if(SELECTED){
@@ -1075,7 +1704,7 @@ async function loadSettings(){
   h += '<div class="section-title">外观</div>';
   h += `<div class="card"><div class="row"><div class="grow"><b>自定义背景</b><div class="small muted">选择一张图片作为启动器背景，按居中裁切显示并保持原始比例不拉伸；竖版图片只显示中间部分，不会压缩变形。</div></div>
     <div class="actions"><button class="btn sm blue" onclick="pickBackground()">选择背景图</button><button class="btn sm danger" onclick="clearBackground()">恢复默认</button></div></div></div>`;
-  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 8.7</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
+  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 9.0</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
   el.innerHTML = h;
 }
 
@@ -1208,6 +1837,7 @@ window.__onResume = function(){
   call("checkPendingLaunch");
   refreshInfo();
   updateLandscapeDock();
+  if(EDIT_INST_ID) refreshEditAvatar();
   if(CURRENT_TAB === "instances") loadInstances();
   else loadTab(CURRENT_TAB, false);
 };

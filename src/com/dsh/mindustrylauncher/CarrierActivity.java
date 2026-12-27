@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** 载体入口：在 :game 进程里把导入的 Mindustry APK 的 dex / assets / 原生库注入宿主后启动游戏 Activity。 */
@@ -43,6 +44,12 @@ public class CarrierActivity extends Activity{
     private String aspectRatio = "16:9";
     private int aspectW = -1, aspectH = -1;
     private String appliedAspectSpec = "";
+    private boolean gameLockLandscape = false;
+    private boolean portraitLocked = false;
+    private boolean orientationLogged = false;
+    private Handler orientationHandler;
+    private Runnable orientationWatchRunnable;
+    private Activity currentTargetActivity;
 
     private native static int nativePinTid(int tid);
     private native static int nativeBigCoreCount();
@@ -51,6 +58,7 @@ public class CarrierActivity extends Activity{
     @Override
     protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
+        try{ setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }catch(Throwable ignored){}
         try{ resScale = getIntent().getFloatExtra("res_scale", 1f); }catch(Throwable ignored){}
         try{ pinBigcore = getIntent().getBooleanExtra("pin_bigcore", false); }catch(Throwable ignored){}
         try{ glCacheEnabled = getIntent().getBooleanExtra("gl_cache", true); }catch(Throwable ignored){}
@@ -88,6 +96,9 @@ public class CarrierActivity extends Activity{
             setupGlCacheLifecycle();
             setupRenderScale();
             installCrashHandler();
+            gameLockLandscape = readGameLandscapeSetting();
+            portraitLocked = isSystemPortraitLocked();
+            appendEvent("orientation detect gameLandscape=" + gameLockLandscape + " portraitLocked=" + portraitLocked);
             Intent i = new Intent();
             i.setClassName(this, cls);
             i.putExtras(getIntent());
@@ -185,7 +196,7 @@ public class CarrierActivity extends Activity{
         try{
             StringBuilder sb = new StringBuilder();
             sb.append(title).append("\n");
-            sb.append("carrier=8.7\n");
+            sb.append("carrier=9.0\n");
             sb.append("target=").append(targetPkg).append(" version=").append(targetVersion)
               .append(" override=").append(activeOverride).append("\n");
             sb.append("device=").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
@@ -223,23 +234,23 @@ public class CarrierActivity extends Activity{
                     return targetClass != null && targetClass.equals(a.getClass().getName());
                 }
                 @Override public void onActivityCreated(Activity a, Bundle b){
-                    if(isTarget(a)) appendEvent("target.created");
+                    if(isTarget(a)){ appendEvent("target.created"); enforceLandscape(a); }
                 }
                 @Override public void onActivityStarted(Activity a){
-                    if(isTarget(a)) appendEvent("target.started");
+                    if(isTarget(a)){ appendEvent("target.started"); enforceLandscape(a); }
                 }
                 @Override public void onActivityResumed(Activity a){
-                    if(isTarget(a)) appendEvent("target.resumed");
+                    if(isTarget(a)){ appendEvent("target.resumed"); enforceLandscape(a); startOrientationWatch(a); }
                 }
                 @Override public void onActivityPaused(Activity a){
                     if(isTarget(a)){ GLCache.clear(); appendEvent("target.paused"); }
                 }
                 @Override public void onActivityStopped(Activity a){
-                    if(isTarget(a)){ GLCache.clear(); appendEvent("target.stopped"); }
+                    if(isTarget(a)){ GLCache.clear(); appendEvent("target.stopped"); stopOrientationWatch(); }
                 }
                 @Override public void onActivitySaveInstanceState(Activity a, Bundle b){}
                 @Override public void onActivityDestroyed(Activity a){
-                    if(isTarget(a)){ GLCache.clear(); appendEvent("target.destroyed"); }
+                    if(isTarget(a)){ GLCache.clear(); appendEvent("target.destroyed"); stopOrientationWatch(); }
                 }
             });
         }catch(Throwable ignored){}
@@ -256,6 +267,84 @@ public class CarrierActivity extends Activity{
                 fos.write(line.getBytes("UTF-8"));
             }
         }catch(Throwable ignored){}
+    }
+
+    /** 读取游戏内“锁定横屏”设置（settings.bin 的 landscape 项）。 */
+    private boolean readGameLandscapeSetting(){
+        try{
+            File dir = getExternalFilesDir(null);
+            if(dir == null) return false;
+            File f = new File(dir, "settings.bin");
+            if(!f.isFile()) return false;
+            LinkedHashMap<String, SettingsBin.Val> map = SettingsBin.read(f);
+            SettingsBin.Val v = map.get("landscape");
+            return v != null && v.value instanceof Boolean && ((Boolean)v.value).booleanValue();
+        }catch(Throwable t){
+            return false;
+        }
+    }
+
+    /** 检测系统是否处于竖屏锁定（自动旋转关闭且用户旋转方向为竖屏）。 */
+    private boolean isSystemPortraitLocked(){
+        try{
+            int auto = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.ACCELEROMETER_ROTATION, 1);
+            if(auto != 0) return false;
+            int user = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.USER_ROTATION, android.view.Surface.ROTATION_0);
+            return user == android.view.Surface.ROTATION_0 || user == android.view.Surface.ROTATION_180;
+        }catch(Throwable t){
+            try{
+                int rot = getWindowManager().getDefaultDisplay().getRotation();
+                return rot == android.view.Surface.ROTATION_0 || rot == android.view.Surface.ROTATION_180;
+            }catch(Throwable t2){
+                return false;
+            }
+        }
+    }
+
+    /** 强制目标游戏 Activity 保持横屏，避免竖屏锁定时画面缩成中间一条/两片。 */
+    private void enforceLandscape(Activity a){
+        try{
+            if(a == null) return;
+            boolean portrait = a.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            if(!portrait && !gameLockLandscape && !portraitLocked) return;
+            if(a.getRequestedOrientation() != android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE){
+                a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                if(!orientationLogged){
+                    orientationLogged = true;
+                    appendEvent("orientation.enforce gameLandscape=" + gameLockLandscape + " portraitLocked=" + portraitLocked + " wasPortrait=" + portrait);
+                }
+            }
+        }catch(Throwable ignored){}
+    }
+
+    private void startOrientationWatch(final Activity a){
+        try{
+            stopOrientationWatch();
+            currentTargetActivity = a;
+            orientationHandler = new Handler(Looper.getMainLooper());
+            orientationWatchRunnable = new Runnable(){
+                public void run(){
+                    Activity cur = currentTargetActivity;
+                    if(cur == null || cur.isFinishing() || cur.isDestroyed()) return;
+                    enforceLandscape(cur);
+                    if(orientationHandler != null){
+                        orientationHandler.postDelayed(this, 700);
+                    }
+                }
+            };
+            orientationHandler.postDelayed(orientationWatchRunnable, 400);
+        }catch(Throwable ignored){}
+    }
+
+    private void stopOrientationWatch(){
+        try{
+            if(orientationHandler != null && orientationWatchRunnable != null){
+                orientationHandler.removeCallbacks(orientationWatchRunnable);
+            }
+        }catch(Throwable ignored){}
+        orientationHandler = null;
+        orientationWatchRunnable = null;
+        currentTargetActivity = null;
     }
 
     private void setupRenderScale(){
@@ -283,6 +372,10 @@ public class CarrierActivity extends Activity{
 
     private void applyRenderScale(Activity a){
         try{
+            if(a.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE){
+                enforceLandscape(a);
+                return;
+            }
             View root = a.getWindow().getDecorView();
             GLSurfaceView gl = findGlSurface(root);
             if(gl == null) return;
@@ -549,7 +642,7 @@ public class CarrierActivity extends Activity{
                 if(!dir.exists()) dir.mkdirs();
                 File log = new File(dir, "carrier_perf.log");
                 String hdr = String.format(java.util.Locale.US,
-                    "# carrier=8.7 pkg=%s version=%s override=%s glcache=%b safeMode=%b resScale=%.2f bigcore=%b bigcores=%d\n",
+                    "# carrier=9.0 pkg=%s version=%s override=%s glcache=%b safeMode=%b resScale=%.2f bigcore=%b bigcores=%d\n",
                     targetPkg, targetVersion, activeOverride, glCacheEnabled, safeMode, resScale, pinBigcore, bigCoreCount);
                 try(FileOutputStream fos = new FileOutputStream(log, true)){
                     fos.write(hdr.getBytes("UTF-8"));
