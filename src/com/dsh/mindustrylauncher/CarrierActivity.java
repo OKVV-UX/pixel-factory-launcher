@@ -201,7 +201,7 @@ public class CarrierActivity extends Activity{
         try{
             StringBuilder sb = new StringBuilder();
             sb.append(title).append("\n");
-            sb.append("carrier=10.12\n");
+            sb.append("carrier=11.0\n");
             sb.append("target=").append(targetPkg).append(" version=").append(targetVersion)
               .append(" override=").append(activeOverride).append("\n");
             sb.append("device=").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
@@ -623,7 +623,7 @@ public class CarrierActivity extends Activity{
                 if(!dir.exists()) dir.mkdirs();
                 File log = new File(dir, "carrier_perf.log");
                 String hdr = String.format(java.util.Locale.US,
-                    "# carrier=10.12 pkg=%s version=%s override=%s glcache=%b bigcore=%b bigcores=%d\n",
+                    "# carrier=11.0 pkg=%s version=%s override=%s glcache=%b bigcore=%b bigcores=%d\n",
                     targetPkg, targetVersion, activeOverride, glCacheEnabled, pinBigcore, bigCoreCount);
                 try(FileOutputStream fos = new FileOutputStream(log, true)){
                     fos.write(hdr.getBytes("UTF-8"));

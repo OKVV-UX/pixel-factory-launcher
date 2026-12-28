@@ -8,7 +8,7 @@ import java.util.regex.*;
 
 public class Util{
     public static final String APP_NAME = "像素工厂启动器 PC 版";
-    public static final String APP_VERSION = "10.12";
+    public static final String APP_VERSION = "11.0";
     public static final String PROJECT_URL = "https://github.com/OKVV-UX/pixel-factory-launcher";
     public static final String PROMO_URL = "https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4";
 

@@ -3,10 +3,10 @@
 一个**不需要把游戏安装到系统**的 Mindustry Android 启动器：导入未安装的 `.apk` 后，由启动器的 `:game` 进程直接注入目标 APK 的 dex、assets 与 native 库并启动游戏的 `AndroidLauncher`。每个导入的 APK 拥有独立实例与数据槽位，模组、存档、`settings.bin` 互不覆盖；内置自研性能优化与完整中文界面。
 
 - 包名：`com.dsh.mindustrylauncher`
-- 当前版本：**10.12**（versionCode 117）
+- 当前版本：**11.0**（versionCode 118）
 - 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
-- 发布产物：`release/像素工厂启动器-10.12.apk`（Android 版）
-- PC 版发布包：`release/pixel-factory-launcher-pc-10.12.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v10.12 Release）
+- 发布产物：`release/像素工厂启动器-11.0.apk`（Android 版）
+- PC 版发布包：`release/pixel-factory-launcher-pc-11.0.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v11.0 Release）
 - 宣传片：`pixel-factory-launcher-promo-8.7.mp4`（v8.7 Release 资产，64 秒 1080p 原创配乐 + 中文逐字字幕；PC 版“关于”里也可点“观看宣传片”）
 - 游戏截图（60 FPS 实测，Adreno 613）：
 
@@ -135,7 +135,7 @@
 
 ## 使用步骤
 
-1. 安装 `release/像素工厂启动器-10.12.apk`（首次安装需允许安装未知应用）。
+1. 安装 `release/像素工厂启动器-11.0.apk`（首次安装需允许安装未知应用）。
 2. 打开启动器，按提示开启“所有文件访问权限”（Android 设置 → 特殊应用权限 → 所有文件访问）。
 3. 进入“设置”页，点击“授权数据目录”，在系统选择器停在内部存储的 `Android` 这一层，直接点“使用此文件夹”（不要进入 `Android/data` 子目录）。
 4. 回到“实例”页，点击“导入安装包”，选择手机里的 Mindustry APK。
@@ -158,9 +158,9 @@
 
 ## PC 版（电脑端）
 
-同一仓库、同一 **v10.12 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-10.12.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
+同一仓库、同一 **v11.0 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-11.0.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
 
-- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-10.12.jar`
+- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-11.0.jar`
 - 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”：解析 `steamapps/libraryfolders.vdf`、Windows 注册表与常见路径，支持其他盘符/自定义库），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
 - 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
 - 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
@@ -186,7 +186,7 @@
 - 时长 64 秒 · 1920×1080 · 30fps · H.264 + AAC
 - 原创电子配乐（贴合游戏风格的合成器/鼓点，无版权问题，无人声）
 - 中文逐字打字机字幕，主要展示 PC 版五个页面与弹窗
-- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 10.12 双端同样同仓库、v10.12 Release 同步发布
+- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 11.0 双端同样同仓库、v11.0 Release 同步发布
 - 下载/在线播放：[`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
 - PC 版启动器“设置 → 关于”里也有“观看宣传片”按钮，会外链打开该视频
 
@@ -221,8 +221,8 @@
 ├── csrc/carrier_opt.c                 # 双大核绑定原生库源码
 ├── rust-src/                          # 135.2 Rust 精确帧限速 JNI 模块源码
 ├── docs/
-│   ├── 使用说明.md                    # 使用说明（10.12）
-│   ├── 启动器说明.txt                 # 完整更新记录（至 10.12）
+│   ├── 使用说明.md                    # 使用说明（11.0）
+│   ├── 启动器说明.txt                 # 完整更新记录（至 11.0）
 │   └── screenshot-game.jpg            # 游戏内 60 FPS 实测截图
 ├── pc/                                # PC 版（Windows / Linux / macOS）源码与说明
 │   ├── src/com/dsh/mindustrylauncher/pc/
@@ -231,8 +231,8 @@
 │   ├── build.sh / build.bat
 │   ├── README.md / 使用说明.txt
 ├── release/
-│   ├── 像素工厂启动器-10.12.apk        # Android 已签名发布 APK
-│   └── pixel-factory-launcher-pc-10.12.zip # PC 版发布包（jar + bat + sh + 说明）
+│   ├── 像素工厂启动器-11.0.apk        # Android 已签名发布 APK
+│   └── pixel-factory-launcher-pc-11.0.zip # PC 版发布包（jar + bat + sh + 说明）
 ```
 
 ---
@@ -283,12 +283,12 @@
 
 ## 更新记录
 
-完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 10.12）。当前版本 10.12（versionCode 117）主要包含：
+完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 11.0）。当前版本 11.0（versionCode 118）主要包含：
 
 - 10.1–10.9：音乐播放器完善（进入游戏自动暂停、模式与曲目记忆、15 秒快退/快进、暂停游戏自带音乐并支持崩溃恢复、`kf` 目录全实例共享）、内置模组自动安装与头像、512×512 启动器图标、切换实例自动同步内置模组。
 - 10.10：修复 146/153 启动闪退（Renderer `VerifyError`），四个版本 Renderer 覆盖包从干净原始 smali 重建；粒子/视觉特效跟随“建筑特效”。
 - 10.11：内置模组 `minGameVersion` 自动适配（135.x → 135，146 及以上 → 136 且 `legacyCompatible=true`），消除 146 模组“不兼容”。
-- 10.12：`pfoptimizer` 1.6 新增研究页异常卡顿优化（打开研究页跳过世界渲染并清屏，只保留研究界面 UI，退出自动恢复）；PC 版同步 10.12。
+- 11.0：10 系列正式版，整合 10.12 的全部修复：146 闪退与内置模组兼容、`pfoptimizer` 1.6 研究页异常卡顿优化（打开研究页跳过世界渲染并清屏，只保留研究界面 UI，退出自动恢复）；PC 版同步 11.0。
 - 10.0：新增启动器“音乐”页签与本地 kf 目录背景音乐播放器；游戏主菜单/暂停菜单“音乐”按钮（内置模组实现）。10.0 修订（versionCode 104）：修复启动器音乐页识别 kf 音乐、按键/侧边栏/Logo 缩小以完整显示、粒子特效跟随游戏“建筑特效”设置、游戏内播放器改为原生弹窗（非全屏、游戏风格）、主菜单“载入游戏”右侧加入音乐按钮。
 - 模组 Java/代码模组识别修复（`.class` / `classes.dex` / `main`）。
 - 模组名称、作者、简介清理 Mindustry 颜色标记，统一纯白显示。
