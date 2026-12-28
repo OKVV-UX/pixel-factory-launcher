@@ -39,6 +39,7 @@ public class MusicActivity extends Activity{
         setContentView(web);
         web.loadUrl("file:///android_asset/music/index.html");
         try{ MusicManager.kfDir(this).mkdirs(); }catch(Throwable ignored){}
+        try{ MusicManager.get().initPrefs(this); }catch(Throwable ignored){}
     }
 
     @Override

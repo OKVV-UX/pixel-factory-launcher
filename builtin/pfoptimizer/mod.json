@@ -1,0 +1,9 @@
+{
+  "name": "pfoptimizer",
+  "displayName": "像素工厂性能优化",
+  "author": "Pixel Factory Launcher",
+  "description": "启动器内置性能优化模组（全版本通用）：低帧率自动画质降级、粒子视觉特效跟随建筑特效、MI2 Utilities 建筑库存标签优化；新增研究页卡顿优化（研究页打开时跳过游戏世界渲染，仅保留研究界面绘制）。",
+  "version": "1.6",
+  "minGameVersion": "135",
+  "legacyCompatible": true
+}

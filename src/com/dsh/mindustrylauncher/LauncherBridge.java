@@ -38,6 +38,7 @@ public class LauncherBridge{
         this.web = web;
         this.baseDir = new File(Environment.getExternalStorageDirectory(), "像素工厂");
         Fs.init(act, act.getSharedPreferences(PREFS, Context.MODE_PRIVATE));
+        try{ MusicManager.get().initPrefs(act); }catch(Throwable ignored){}
         migrateDefaults();
     }
 
@@ -839,6 +840,7 @@ public class LauncherBridge{
 
     private void launchInstalled(String pkg){
         try{
+            MusicManager.get().stopForGame();
             Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
             if(i == null){ toast("找不到可启动的入口: " + pkg); return; }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -887,6 +889,7 @@ public class LauncherBridge{
             if(batchOpt) mask |= 4;
             final int ovrMask = mask;
             final String apkPath = f.getAbsolutePath();
+            try{ MusicManager.get().stopForGame(); }catch(Throwable ignored){}
             act.runOnUiThread(() -> {
                 try{
                     Intent i = new Intent();
@@ -1008,7 +1011,7 @@ public class LauncherBridge{
         File[] l = dir.listFiles();
         if(l != null){
             for(File f : l){
-                if(f.getName().equals("carrier_error.txt")) continue;
+                if(f.getName().equals("carrier_error.txt") || f.getName().equals("kf")) continue;
                 deleteFileTree(f);
             }
         }
@@ -1024,17 +1027,22 @@ public class LauncherBridge{
     }
 
     private void mirrorTree(File src, File dst, boolean deleteExtras){
+        mirrorTreeImpl(src, dst, deleteExtras, true);
+    }
+
+    private void mirrorTreeImpl(File src, File dst, boolean deleteExtras, boolean top){
         if(src == null || !src.isDirectory()) return;
         if(!dst.exists()) dst.mkdirs();
         File[] list = src.listFiles();
         if(list == null) return;
         java.util.Set<String> names = new java.util.HashSet<>();
         for(File f : list){
-            if(f.getName().equals("carrier_error.txt") || f.getName().equals("cache")) continue;
-            names.add(f.getName());
-            File target = new File(dst, f.getName());
+            String nm = f.getName();
+            if(nm.equals("carrier_error.txt") || nm.equals("cache") || (top && nm.equals("kf"))) continue;
+            names.add(nm);
+            File target = new File(dst, nm);
             if(f.isDirectory()){
-                mirrorTree(f, target, deleteExtras);
+                mirrorTreeImpl(f, target, deleteExtras, false);
             }else{
                 try{
                     if(target.exists() && target.length() == f.length() && target.lastModified() >= f.lastModified()) continue;
@@ -1051,10 +1059,57 @@ public class LauncherBridge{
             File[] old = dst.listFiles();
             if(old != null){
                 for(File f : old){
+                    if(top && f.getName().equals("kf")) continue; // kf 为全实例共享目录，不随槽位同步删除
                     if(!names.contains(f.getName())) deleteFileTree(f);
                 }
             }
         }
+    }
+
+    /** 把旧版本残留在各实例槽位里的 kf 音乐合并到共享 kf 目录（只补缺失文件，不覆盖），之后不再随实例切换。 */
+    private boolean kfMigrated = false;
+    private synchronized void migrateSharedKf(){
+        if(kfMigrated) return;
+        kfMigrated = true;
+        try{
+            File host = hostFiles();
+            if(!host.exists()) host.mkdirs();
+            File hostKf = new File(host, "kf");
+            if(!hostKf.exists()) hostKf.mkdirs();
+            File slotsRoot = new File(act.getFilesDir(), "carrier_slots");
+            File[] slots = slotsRoot.listFiles();
+            if(slots == null) return;
+            for(File slot : slots){
+                if(slot == null || !slot.isDirectory()) continue;
+                File sk = new File(slot, "kf");
+                if(!sk.isDirectory()) continue;
+                boolean ok = mergeDir(sk, hostKf);
+                if(ok) deleteFileTree(sk);
+            }
+        }catch(Throwable ignored){}
+    }
+
+    private boolean mergeDir(File src, File dst){
+        if(src == null || !src.isDirectory()) return true;
+        try{ if(!dst.exists()) dst.mkdirs(); }catch(Throwable ignored){}
+        File[] list = src.listFiles();
+        if(list == null) return true;
+        boolean ok = true;
+        for(File f : list){
+            File t = new File(dst, f.getName());
+            if(f.isDirectory()){
+                if(!mergeDir(f, t)) ok = false;
+            }else{
+                try{
+                    if(!t.exists()){
+                        try(InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(t)){
+                            Fs.copy(in, out);
+                        }
+                    }
+                }catch(Throwable e){ ok = false; }
+            }
+        }
+        return ok;
     }
 
     private void markCarrierDirty(String pkg){
@@ -1098,6 +1153,7 @@ public class LauncherBridge{
     @JavascriptInterface
     public String syncCarrierData(){
         try{
+            migrateSharedKf();
             String active = prefs().getString("activeCarrierPkg", "");
             if(active == null || active.isEmpty()) return obj().toString();
             if(prefs().getBoolean("carrierDirty", false)) return obj().toString();
@@ -1109,6 +1165,7 @@ public class LauncherBridge{
     }
 
     private synchronized void prepareCarrierLaunch(String pkg){
+        migrateSharedKf();
         File host = hostFiles();
         File slot = carrierSlotDir(pkg);
         if(!slot.exists()) slot.mkdirs();
@@ -1473,6 +1530,11 @@ public class LauncherBridge{
     @JavascriptInterface
     public void setSelected(String pkg){
         act.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("selected", pkg == null ? "" : pkg).apply();
+        try{
+            if(pkg != null && !pkg.isEmpty() && (pkg.startsWith("inst-") || prefs().getBoolean("carrier::" + pkg, false))){
+                applyBuiltinOptimizer(pkg);
+            }
+        }catch(Throwable ignored){}
     }
 
     @JavascriptInterface
@@ -1526,6 +1588,7 @@ public class LauncherBridge{
 
     @JavascriptInterface
     public void launchApp(final String pkg){
+        try{ MusicManager.get().stopForGame(); }catch(Throwable ignored){}
         act.runOnUiThread(() -> {
             try{
                 Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
@@ -1855,6 +1918,11 @@ public class LauncherBridge{
     public String listMods(String pkg){
         try{
             if(!hasStorage()) return needStorage();
+            try{
+                if(pkg != null && !pkg.isEmpty() && (pkg.startsWith("inst-") || prefs().getBoolean("carrier::" + pkg, false))){
+                    applyBuiltinOptimizer(pkg);
+                }
+            }catch(Throwable ignored){}
             String filesPath = filesDir(pkg).getAbsolutePath();
             String modsPath = modsDir(pkg).getAbsolutePath();
             if(!Fs.exists(modsPath) && !Fs.exists(disabledModsDir(pkg).getAbsolutePath())){
@@ -2574,6 +2642,14 @@ public class LauncherBridge{
                     i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "audio/mpeg", "audio/flac", "audio/wav", "audio/ogg", "audio/mp4", "audio/aac"});
                     i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try{
+                        if(Build.VERSION.SDK_INT >= 26){
+                            Uri kfUri = android.provider.DocumentsContract.buildDocumentUri(
+                                "com.android.externalstorage.documents",
+                                "primary:Android/data/com.dsh.mindustrylauncher/files/kf");
+                            i.putExtra("android.provider.extra.INITIAL_URI", kfUri);
+                        }
+                    }catch(Throwable ignored){}
                     act.startActivityForResult(i, 4505);
                 }catch(Throwable t){
                     toast("无法打开文件选择器");
@@ -2600,34 +2676,35 @@ public class LauncherBridge{
             File disabled = disabledModsDir(pkg);
             File dst = new File(mods, "pfoptimizer.zip");
             File dis = new File(disabled, "pfoptimizer.zip");
+            boolean changed = false;
             // 内置音乐播放器模组始终安装并启用（主菜单/暂停菜单“音乐”按钮，游戏内原生弹窗）
             try{
                 mods.mkdirs();
                 File musicDst = new File(mods, "pfmusic.zip");
                 File musicDis = new File(disabled, "pfmusic.zip");
-                try(InputStream in = act.getAssets().open("builtin/pfmusic.zip"); OutputStream out = Fs.openOut(musicDst.getAbsolutePath())){
-                    Fs.copy(in, out);
+                if(writeBuiltinAssetZip("builtin/pfmusic.zip", musicDst, builtinMinVersion(pkg))){
+                    changed = true;
                 }
-                try{ if(musicDis.exists()) musicDis.delete(); }catch(Throwable ignored){}
-                writeModEnabledTrue(pkg, "pfmusic");
+                if(musicDis.exists()){ try{ musicDis.delete(); changed = true; }catch(Throwable ignored){} }
+                if(writeModEnabledTrue(pkg, "pfmusic")) changed = true;
             }catch(Throwable ignored){}
             if(enabled){
                 mods.mkdirs();
-                try(InputStream in = act.getAssets().open("builtin/pfoptimizer.zip"); OutputStream out = Fs.openOut(dst.getAbsolutePath())){
-                    Fs.copy(in, out);
+                if(writeBuiltinAssetZip("builtin/pfoptimizer.zip", dst, builtinMinVersion(pkg))){
+                    changed = true;
                 }
-                try{ if(dis.exists()) dis.delete(); }catch(Throwable ignored){}
-                writeModEnabledTrue(pkg, "pfoptimizer");
+                if(dis.exists()){ try{ dis.delete(); changed = true; }catch(Throwable ignored){} }
+                if(writeModEnabledTrue(pkg, "pfoptimizer")) changed = true;
             }else{
-                try{ if(dst.exists()) dst.delete(); }catch(Throwable ignored){}
-                try{ if(dis.exists()) dis.delete(); }catch(Throwable ignored){}
+                if(dst.exists()){ try{ dst.delete(); changed = true; }catch(Throwable ignored){} }
+                if(dis.exists()){ try{ dis.delete(); changed = true; }catch(Throwable ignored){} }
             }
-            markCarrierDirty(pkg);
+            if(changed) markCarrierDirty(pkg);
         }catch(Throwable ignored){}
     }
 
-    private void writeModEnabledTrue(String pkg, String modName){
-        if(modName == null || modName.trim().isEmpty()) return;
+    private boolean writeModEnabledTrue(String pkg, String modName){
+        if(modName == null || modName.trim().isEmpty()) return false;
         try{
             File dataDir = filesDir(pkg);
             File sp = new File(dataDir, "settings.bin");
@@ -2638,9 +2715,84 @@ public class LauncherBridge{
                 map = new LinkedHashMap<>();
             }
             String key = "mod-" + modName.toLowerCase(Locale.ROOT).replace(" ", "-") + "-enabled";
+            SettingsBin.Val cur = map.get(key);
+            if(cur != null && cur.value instanceof Boolean && (Boolean)cur.value) return false;
             map.put(key, new SettingsBin.Val(SettingsBin.TYPE_BOOL, Boolean.TRUE));
             try(OutputStream out = Fs.openOut(sp.getAbsolutePath())){ SettingsBin.write(out, map); }
+            return true;
+        }catch(Throwable ignored){ return false; }
+    }
+
+    /** 内置模组最低游戏版本自动适配：135.x 写 135，146 起写 136（146 的 isOutdated 阈值）。 */
+    private String builtinMinVersion(String pkg){
+        try{
+            int[] gv = gameVersion(pkg);
+            if(gv != null && gv.length > 0 && gv[0] <= 135) return "135";
         }catch(Throwable ignored){}
+        return "136";
+    }
+
+    private byte[] buildBuiltinModBytes(String assetPath, String minVer) throws Exception{
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try(InputStream in = act.getAssets().open(assetPath); ZipInputStream zin = new ZipInputStream(in); ZipOutputStream zout = new ZipOutputStream(bos)){
+            ZipEntry e;
+            while((e = zin.getNextEntry()) != null){
+                String name = e.getName();
+                if(e.isDirectory()){
+                    zout.putNextEntry(new ZipEntry(name));
+                    zout.closeEntry();
+                    continue;
+                }
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                Fs.copy(zin, b);
+                byte[] data = b.toByteArray();
+                if("mod.json".equals(name)){
+                    JSONObject o = new JSONObject(new String(data, StandardCharsets.UTF_8));
+                    o.put("minGameVersion", minVer);
+                    if(!o.has("legacyCompatible")) o.put("legacyCompatible", true);
+                    data = o.toString().getBytes(StandardCharsets.UTF_8);
+                }
+                ZipEntry ne = new ZipEntry(name);
+                if(e.getTime() >= 0) ne.setTime(e.getTime());
+                zout.putNextEntry(ne);
+                zout.write(data);
+                zout.closeEntry();
+            }
+        }
+        return bos.toByteArray();
+    }
+
+    private boolean writeBuiltinAssetZip(String assetPath, File dst, String minVer){
+        try{
+            byte[] data = buildBuiltinModBytes(assetPath, minVer);
+            if(dst.isFile()){
+                byte[] old = null;
+                try(InputStream in = new FileInputStream(dst); ByteArrayOutputStream b = new ByteArrayOutputStream()){
+                    Fs.copy(in, b);
+                    old = b.toByteArray();
+                }
+                if(old != null && Arrays.equals(old, data)) return false;
+            }
+            try(OutputStream out = Fs.openOut(dst.getAbsolutePath())){ out.write(data); }
+            return true;
+        }catch(Throwable t){
+            return false;
+        }
+    }
+
+    private boolean sameAsset(String assetPath, File dst){
+        if(dst == null || !dst.isFile()) return false;
+        try(InputStream a = act.getAssets().open(assetPath); InputStream b = new FileInputStream(dst)){
+            byte[] ba = new byte[8192];
+            byte[] bb = new byte[8192];
+            while(true){
+                int ra = a.read(ba);
+                int rb = b.read(bb);
+                if(ra != rb) return false;
+                if(ra <= 0) return true;
+                for(int i = 0; i < ra; i++){ if(ba[i] != bb[i]) return false; }
+            }
+        }catch(Throwable t){ return false; }
     }
 
     @JavascriptInterface

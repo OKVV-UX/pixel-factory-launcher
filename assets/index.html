@@ -209,6 +209,47 @@ html[data-tab="instances"]{overflow-y:hidden}
   .dl-float{width:200px;font-size:11px;padding:7px 9px;top:8px;right:8px}
   .iso-box{padding:8px 10px}
   .empty{padding:18px 8px;font-size:12px}
+
+  /* music tab: lock page scroll, only playlist scrolls */
+  html[data-tab="music"]{overflow-y:hidden;height:100%}
+  body[data-tab="music"]{height:100vh;min-height:0;overflow:hidden;padding-bottom:10px}
+  body[data-tab="music"] #view-music{display:flex !important;flex-direction:column;height:100%;min-height:0;overflow:hidden}
+  body[data-tab="music"] #view-music>.row{flex:0 0 auto}
+  body[data-tab="music"] .music-wrap{flex:1 1 auto;min-height:0;height:auto;overflow:hidden;align-items:stretch}
+  body[data-tab="music"] .music-left{min-height:0;overflow:hidden;margin-bottom:0}
+  body[data-tab="music"] .music-left>.music-title,
+  body[data-tab="music"] .music-left>.music-sub,
+  body[data-tab="music"] .music-left>.music-prog,
+  body[data-tab="music"] .music-left>.music-ctrl,
+  body[data-tab="music"] .music-left>.music-vol,
+  body[data-tab="music"] .music-left>label,
+  body[data-tab="music"] .music-left>.small{flex:0 0 auto}
+  body[data-tab="music"] .music-left>.music-cover{flex:1 1 auto;height:auto;min-height:28px;max-height:120px}
+  body[data-tab="music"] .music-right{min-height:0;max-height:none;overflow:hidden;margin-bottom:0}
+  body[data-tab="music"] .music-list{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  @media (max-height: 430px){
+    body[data-tab="music"] .music-left>#muHint{display:none}
+    body[data-tab="music"] .music-cover{min-height:20px}
+  }
+
+  /* music controls: match icon style */
+  body .music-ctrl{gap:12px;margin-top:6px}
+  body .music-ctrl .btn{background:transparent;border:none;padding:4px;min-width:40px;width:40px;height:40px;border-radius:50%;color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:0}
+  body .music-ctrl .btn:active{background:rgba(255,255,255,.08)}
+  body .music-ctrl .btn.play{background:#ffffff;color:#10151e;border:none;width:52px;height:52px;min-width:52px;border-radius:50%;padding:0}
+  body .music-ctrl .btn.play:active{background:#e6e6e6}
+  body .music-ctrl .mu-ico{width:26px;height:26px;display:block}
+  body .music-ctrl .btn.play .mu-ico{width:27px;height:27px}
+  body .music-vol{gap:6px}
+  body .music-mode-btn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:40px;height:44px;padding:2px 5px;background:transparent;border:none;color:#ffffff;font-size:10px;line-height:1.15;flex:0 0 auto;border-radius:8px}
+  body .music-mode-btn:active{background:rgba(255,255,255,.08)}
+  body .music-mode-btn .mu-mode-svg{width:22px;height:22px;display:block}
+  .music-mode-pop{position:fixed;inset:0;z-index:220;background:rgba(0,0,0,.12)}
+  .music-mode-card{position:absolute;min-width:190px;background:#ffffff;color:#111111;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.5);padding:4px 0;overflow:hidden}
+  .music-mode-opt{display:flex;align-items:center;gap:12px;padding:13px 20px;font-size:14px;color:#111111;cursor:pointer;white-space:nowrap;line-height:1.2}
+  .music-mode-opt .mu-mode-svg{width:24px;height:24px;flex:0 0 auto;display:block}
+  .music-mode-opt:active{background:#f2f2f2}
+  .music-mode-opt.active{color:#e5484d}
 </style>
 </head>
 <body>
@@ -1892,7 +1933,7 @@ async function loadSettings(){
   h += '<div class="section-title">外观</div>';
   h += `<div class="card"><div class="row"><div class="grow"><b>自定义背景</b><div class="small muted">选择一张图片作为启动器背景，按居中裁切显示并保持原始比例不拉伸；竖版图片只显示中间部分，不会压缩变形。</div></div>
     <div class="actions"><button class="btn sm blue" onclick="pickBackground()">选择背景图</button><button class="btn sm danger" onclick="clearBackground()">恢复默认</button></div></div></div>`;
-  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 10.0</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
+  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 10.12</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
   el.innerHTML = h;
 }
 
@@ -2036,29 +2077,45 @@ function musicFmtTime(ms){
   const sec = Math.floor(ms / 1000), m = Math.floor(sec / 60), s = sec % 60;
   return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
 }
+function musicIcon(name){
+  if(name === 'play') return '<svg class="mu-ico" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4L19 12z" fill="currentColor"/></svg>';
+  if(name === 'pause') return '<svg class="mu-ico" viewBox="0 0 24 24"><rect x="7" y="5.8" width="3.6" height="12.4" rx="1" fill="currentColor"/><rect x="13.4" y="5.8" width="3.6" height="12.4" rx="1" fill="currentColor"/></svg>';
+  if(name === 'prev') return '<svg class="mu-ico" viewBox="0 0 32 32"><rect x="6" y="7" width="3.4" height="18" rx="1.2" fill="currentColor"/><path d="M25 6.5 11 16l14 9.5z" fill="currentColor"/></svg>';
+  if(name === 'next') return '<svg class="mu-ico" viewBox="0 0 32 32"><rect x="22.6" y="7" width="3.4" height="18" rx="1.2" fill="currentColor"/><path d="M7 6.5 21 16 7 25.5z" fill="currentColor"/></svg>';
+  if(name === 'back15' || name === 'fwd15'){
+    const flip = name === 'fwd15';
+    const arc = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + (flip ? ' transform="translate(32,0) scale(-1,1)"' : '') + '><path d="M8.2 8.6A11 11 0 1 1 5 16"/><path d="M4.2 5.4 8.8 9.4 12.6 6.4"/></g>';
+    return '<svg class="mu-ico" viewBox="0 0 32 32">' + arc + '<text x="16" y="20.5" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor" font-family="Arial,sans-serif">15</text></svg>';
+  }
+  if(name === 'shuffle') return '<svg class="mu-mode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c2 0 3 1 4.2 2.7l3.6 4.6C15 16 16 17 18 17h3"/><path d="M18 14l3 3-3 3"/><path d="M3 17h3c1.5 0 2.5-.6 3.4-1.7"/><path d="M13.6 8.7C14.6 7.6 15.5 7 17 7h1"/><path d="M18 4l3 3-3 3"/></svg>';
+  if(name === 'single') return '<svg class="mu-mode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V7a2 2 0 0 1 2-2h11"/><path d="M14 2l3 3-3 3"/><path d="M20 15v2a2 2 0 0 1-2 2H7"/><path d="M10 22l-3-3 3-3"/><text x="12" y="16" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" stroke="none">1</text></svg>';
+  return '<svg class="mu-mode-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V7a2 2 0 0 1 2-2h11"/><path d="M14 2l3 3-3 3"/><path d="M20 15v2a2 2 0 0 1-2 2H7"/><path d="M10 22l-3-3 3-3"/></svg>';
+}
 function loadMusic(){
   const el = $("#view-music");
   if(!el) return;
   if(MUSIC_TIMER){ clearInterval(MUSIC_TIMER); MUSIC_TIMER = null; }
   const auto = localStorage.getItem('musicAuto') !== '0';
-  el.innerHTML = `<div class="row" style="margin-bottom:8px"><div class="grow section-title" style="margin:0">背景音乐（本地 kf 目录）</div><button class="btn sm pri" onclick="musicPickFiles()">导入音乐</button><button class="btn sm" onclick="musicRefresh(true)">刷新</button></div>
-  <div class="small muted" style="margin-bottom:8px">kf 目录：<span class="mono" id="muKfPath"></span></div>
+  el.innerHTML = `<div class="row" style="margin-bottom:8px"><div class="grow section-title" style="margin:0">背景音乐</div><button class="btn sm pri" onclick="musicPickFiles()">导入音乐</button><button class="btn sm" onclick="musicRefresh(true)">刷新</button></div>
   <div class="music-wrap">
     <div class="music-left card">
       <div class="music-title" id="muTitle">未播放</div>
-      <div class="music-sub" id="muSub">本地音乐目录 kf</div>
+      <div class="music-sub" id="muSub">本地音乐</div>
       <div class="music-cover" id="muCover">♪</div>
       <div class="music-prog"><span id="muCur">00:00</span><input type="range" id="muSeek" min="0" max="1000" value="0" oninput="musicSeekInput(this.value)" onchange="musicSeekCommit(this.value)"><span id="muDur">00:00</span></div>
       <div class="music-ctrl">
-        <button class="btn" id="muShuffle" onclick="musicToggleShuffle()" title="随机播放">🔀</button>
-        <button class="btn" onclick="musicPrev()" title="上一首">⏮</button>
-        <button class="btn play" id="muPlay" onclick="musicTogglePlay()" title="播放/暂停">▶</button>
-        <button class="btn" onclick="musicNext()" title="下一首">⏭</button>
-        <button class="btn" id="muRepeat" onclick="musicCycleRepeat()" title="顺序/列表循环/单曲循环">🔁</button>
+        <button class="btn" onclick="musicSkip(-15000)" title="后退15秒" id="muBack15">${musicIcon('back15')}</button>
+        <button class="btn" onclick="musicPrev()" title="上一首">${musicIcon('prev')}</button>
+        <button class="btn play" id="muPlay" onclick="musicTogglePlay()" title="播放/暂停">${musicIcon('play')}</button>
+        <button class="btn" onclick="musicNext()" title="下一首">${musicIcon('next')}</button>
+        <button class="btn" onclick="musicSkip(15000)" title="前进15秒" id="muFwd15">${musicIcon('fwd15')}</button>
       </div>
-      <div class="music-vol"><span>音量</span><input type="range" id="muVol" min="0" max="100" value="100" oninput="musicVolumeChange(this.value)"><span id="muVolTxt">100%</span></div>
-      <label class="row small" style="margin-top:8px;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="muAuto" ${auto ? 'checked' : ''} onchange="musicAutoChange(this.checked)"><span>启动器启动时自动播放 kf 背景音乐</span></label>
-      <div class="small muted" style="margin-top:6px">支持 mp3 / flac / wav / ogg / m4a / aac；在这里播放时会使用同一套播放内核，切换到其他页签后继续播放。</div>
+      <div class="music-vol">
+        <button class="music-mode-btn" id="muMode" onclick="musicOpenModeMenu()" title="顺序播放"><span id="muModeIco">${musicIcon('order')}</span><span id="muModeTxt">顺序</span></button>
+        <span>音量</span><input type="range" id="muVol" min="0" max="100" value="100" oninput="musicVolumeChange(this.value)"><span id="muVolTxt">100%</span>
+      </div>
+      <label class="row small" style="margin-top:8px;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="muAuto" ${auto ? 'checked' : ''} onchange="musicAutoChange(this.checked)"><span>启动器启动时自动播放背景音乐</span></label>
+      <div class="small muted" style="margin-top:6px" id="muHint">支持 mp3 / flac / wav / ogg / m4a / aac；切换到其他页签后继续播放，进入游戏时自动停止。</div>
     </div>
     <div class="music-right card">
       <input class="music-search" id="muSearch" placeholder="搜索本地音乐" oninput="musicRenderList()">
@@ -2066,8 +2123,6 @@ function loadMusic(){
       <div class="music-list" id="muList"></div>
     </div>
   </div>`;
-  const kp = rawCall("musicKfPath");
-  if(kp && $("#muKfPath")) $("#muKfPath").textContent = kp;
   musicRefresh(false);
   MUSIC_TIMER = setInterval(musicPoll, 400);
 }
@@ -2087,15 +2142,11 @@ function musicPoll(){
   if(!titleEl) return;
   const path = MUSIC_STATE.path || "";
   titleEl.textContent = path ? musicBaseName(path) : "未播放";
-  $("#muSub").textContent = path ? (MUSIC_STATE.playing ? "正在播放本地音乐" : "已暂停") : "本地音乐目录 kf";
+  $("#muSub").textContent = path ? (MUSIC_STATE.playing ? "正在播放本地音乐" : "已暂停") : "本地音乐";
   $("#muCover").textContent = MUSIC_STATE.playing ? "♫" : "♪";
-  $("#muPlay").textContent = MUSIC_STATE.playing ? "⏸" : "▶";
-  $("#muShuffle").classList.toggle("on", !!MUSIC_STATE.shuffle);
-  const rep = Number(MUSIC_STATE.repeat) || 0;
-  const br = $("#muRepeat");
-  br.classList.toggle("on", rep !== 0);
-  br.textContent = rep === 2 ? "🔂" : "🔁";
-  br.title = rep === 0 ? "顺序播放" : (rep === 1 ? "列表循环" : "单曲循环");
+  const playBtn = $("#muPlay");
+  if(playBtn) playBtn.innerHTML = musicIcon(MUSIC_STATE.playing ? "pause" : "play");
+  musicUpdateModeUI();
   const dur = Number(MUSIC_STATE.duration) || 0;
   const pos = Number(MUSIC_STATE.position) || 0;
   $("#muDur").textContent = musicFmtTime(dur);
@@ -2127,7 +2178,7 @@ function musicRenderList(){
   const cnt = $("#muCount");
   if(cnt) cnt.textContent = arr.length + " 首";
   if(!arr.length){
-    box.innerHTML = '<div class="empty">' + (MUSIC_TRACKS.length ? '没有匹配的音乐' : '暂无本地音乐<br>点击“导入音乐”，或把文件放入 kf 目录') + '</div>';
+    box.innerHTML = '<div class="empty">' + (MUSIC_TRACKS.length ? '没有匹配的音乐' : '暂无本地音乐<br>点击“导入音乐”添加') + '</div>';
     return;
   }
   let h = "";
@@ -2153,15 +2204,81 @@ function musicTogglePlay(){
 }
 function musicNext(){ call("musicNext"); setTimeout(musicPoll, 100); }
 function musicPrev(){ call("musicPrev"); setTimeout(musicPoll, 100); }
-function musicToggleShuffle(){
-  MUSIC_STATE.shuffle = !MUSIC_STATE.shuffle;
-  call("musicShuffle", !!MUSIC_STATE.shuffle);
-  setTimeout(musicPoll, 60);
+function musicSkip(deltaMs){
+  const dur = Number(MUSIC_STATE.duration) || 0;
+  const pos = Number(MUSIC_STATE.position) || 0;
+  let np = Math.max(0, pos + deltaMs);
+  if(dur > 0 && np > dur - 500) np = Math.max(0, dur - 500);
+  call("musicSeek", Math.round(np));
+  MUSIC_STATE.position = np;
+  const cur = $("#muCur");
+  if(cur) cur.textContent = musicFmtTime(np);
+  setTimeout(musicPoll, 80);
 }
-function musicCycleRepeat(){
-  const next = ((Number(MUSIC_STATE.repeat) || 0) + 1) % 3;
-  call("musicRepeat", next);
-  setTimeout(musicPoll, 60);
+function musicCurrentMode(){
+  if(MUSIC_STATE.shuffle) return "shuffle";
+  return Number(MUSIC_STATE.repeat) === 2 ? "single" : "order";
+}
+function musicModeTitle(mode){
+  if(mode === "single") return "单曲循环";
+  if(mode === "shuffle") return "随机播放";
+  return "顺序播放";
+}
+function musicModeShort(mode){
+  if(mode === "single") return "单曲";
+  if(mode === "shuffle") return "随机";
+  return "顺序";
+}
+function musicUpdateModeUI(){
+  const mode = musicCurrentMode();
+  const ico = $("#muModeIco");
+  if(ico) ico.innerHTML = musicIcon(mode);
+  const txt = $("#muModeTxt");
+  if(txt) txt.textContent = musicModeShort(mode);
+  const btn = $("#muMode");
+  if(btn) btn.title = musicModeTitle(mode);
+}
+function musicSetMode(mode){
+  const shuffle = mode === "shuffle";
+  const repeat = mode === "single" ? 2 : 1;
+  call("musicShuffle", shuffle);
+  call("musicRepeat", repeat);
+  MUSIC_STATE.shuffle = shuffle;
+  MUSIC_STATE.repeat = repeat;
+  musicUpdateModeUI();
+  setTimeout(musicPoll, 80);
+}
+function musicOpenModeMenu(){
+  if(document.querySelector(".music-mode-pop")) return;
+  const cur = musicCurrentMode();
+  const pop = document.createElement("div");
+  pop.className = "music-mode-pop";
+  const modes = [["order", "顺序播放"], ["single", "单曲循环"], ["shuffle", "随机播放"]];
+  let rows = "";
+  for(const [m, label] of modes){
+    rows += `<div class="music-mode-opt${m === cur ? ' active' : ''}" data-mode="${m}">${musicIcon(m)}<span>${label}</span></div>`;
+  }
+  pop.innerHTML = `<div class="music-mode-card">${rows}</div>`;
+  pop.addEventListener("click", ev => {
+    if(ev.target === pop){ pop.remove(); return; }
+    const opt = ev.target.closest ? ev.target.closest(".music-mode-opt") : null;
+    if(opt){ musicSetMode(opt.dataset.mode); pop.remove(); }
+  });
+  document.body.appendChild(pop);
+  try{
+    const card = pop.querySelector(".music-mode-card");
+    const btn = $("#muMode");
+    if(card && btn){
+      const r = btn.getBoundingClientRect();
+      const w = card.offsetWidth || 190;
+      const h = card.offsetHeight || 168;
+      let left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+      let top = r.top - h - 10;
+      if(top < 8) top = Math.min(window.innerHeight - h - 8, r.bottom + 10);
+      card.style.left = left + "px";
+      card.style.top = Math.max(8, top) + "px";
+    }
+  }catch(e){}
 }
 function musicSeekInput(v){
   MUSIC_SEEKING = true;
@@ -2183,31 +2300,37 @@ function musicVolumeChange(v){
 }
 function musicAutoChange(on){
   localStorage.setItem('musicAuto', on ? '1' : '0');
-  toast(on ? "启动器将自动播放 kf 背景音乐" : "已关闭启动器自动背景音乐");
+  toast(on ? "启动器将自动播放背景音乐" : "已关闭启动器自动背景音乐");
 }
-function musicPickFiles(){ call("musicPickFiles"); }
+async function musicPickFiles(){
+  const kp = rawCall("musicKfPath");
+  const path = kp || "/storage/emulated/0/Android/data/com.dsh.mindustrylauncher/files/kf";
+  const ok = await uiConfirm("导入的音乐会复制到本地 kf 目录：\n" + path + "\n\n点击“选择文件”从系统文件选择器中多选音乐。", "选择文件", "取消");
+  if(!ok) return;
+  call("musicPickFiles");
+}
 function musicAutoCheck(){
   try{
     if(localStorage.getItem('musicAuto') === '0') return;
     const r = rawCall("musicState");
     let st = {};
     try{ st = JSON.parse(r || "{}"); }catch(e){}
-    if(st && st.ok && st.path) return;
     const raw = rawCall("musicList");
     let tracks = [];
     try{ tracks = JSON.parse(raw || "[]"); }catch(e){}
     if(!tracks.length) return;
     call("musicSetPlaylist", JSON.stringify(tracks.map(t => t.path)));
+    if(st && st.ok && st.path){
+      const exists = tracks.some(t => t.path === st.path);
+      if(exists){ if(!st.playing) call("musicPlay", st.path); return; }
+    }
     call("musicPlay", tracks[0].path);
   }catch(e){}
 }
 window.__onMusicImported = function(count){
-  if(MUSIC_TIMER){
-    toast("已导入 " + (count || 0) + " 首到 kf 目录");
-    musicRefresh(false);
-  }else{
-    toast("已导入 " + (count || 0) + " 首到 kf 目录");
-  }
+  const n = count || 0;
+  toast(n > 0 ? ("已导入 " + n + " 首音乐") : "未导入音乐");
+  if(MUSIC_TIMER && n > 0) musicRefresh(false);
 };
 /* ---------- lifecycle ---------- */
 window.__onResume = function(){

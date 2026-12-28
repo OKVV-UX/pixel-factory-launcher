@@ -3,10 +3,10 @@
 一个**不需要把游戏安装到系统**的 Mindustry Android 启动器：导入未安装的 `.apk` 后，由启动器的 `:game` 进程直接注入目标 APK 的 dex、assets 与 native 库并启动游戏的 `AndroidLauncher`。每个导入的 APK 拥有独立实例与数据槽位，模组、存档、`settings.bin` 互不覆盖；内置自研性能优化与完整中文界面。
 
 - 包名：`com.dsh.mindustrylauncher`
-- 当前版本：**10.0**（versionCode 104）
+- 当前版本：**10.12**（versionCode 117）
 - 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
-- 发布产物：`release/像素工厂启动器-10.0.apk`（Android 版）
-- PC 版发布包：`release/pixel-factory-launcher-pc-10.0.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v10.0 Release）
+- 发布产物：`release/像素工厂启动器-10.12.apk`（Android 版）
+- PC 版发布包：`release/pixel-factory-launcher-pc-10.12.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v10.12 Release）
 - 宣传片：`pixel-factory-launcher-promo-8.7.mp4`（v8.7 Release 资产，64 秒 1080p 原创配乐 + 中文逐字字幕；PC 版“关于”里也可点“观看宣传片”）
 - 游戏截图（60 FPS 实测，Adreno 613）：
 
@@ -36,7 +36,7 @@
 
 ## 功能特性
 
-全中文界面、固定横屏，左侧固定导航、右侧独立滚动；五个标签页：**实例 / 模组 / 图形 / 诊断 / 设置**（早期版本的“版本”“存档/备份”标签已移除）。
+全中文界面、固定横屏，左侧固定导航、右侧独立滚动；六个标签页：**实例 / 模组 / 图形 / 诊断 / 设置 / 音乐**（早期版本的“版本”“存档/备份”标签已移除）。
 
 ### 实例
 - 导入 `.apk` 安装包，由启动器直接以载体方式运行，不需要系统安装游戏。
@@ -59,9 +59,10 @@
 
 ### 音乐播放器
 - 启动器内“音乐”页签与游戏内音乐弹窗共用本地 `kf` 目录与同一套播放逻辑。
-- 本地音乐目录：`/storage/emulated/0/Android/data/com.dsh.mindustrylauncher/files/kf`；启动器音乐页支持“导入音乐”（系统文件选择器多选，自动复制到 `kf`）。
-- 游戏内播放器：主菜单“载入游戏”右侧与暂停菜单有“音乐”按钮（内置模组 `pfmusic` 实现，不修改游戏 APK/数据）；打开的是与游戏风格一致的 Mindustry 原生弹窗（BaseDialog，居中显示、不占满全屏），支持播放/暂停、上一首/下一首、进度 ±10 秒、音量、随机、循环及 kf 列表刷新；关闭弹窗后音乐继续播放。
-- 启动器播放器功能：播放/暂停、上一首/下一首、进度拖动、当前/总时长、音量、搜索、播放列表、随机播放、顺序/列表循环/单曲循环；切换页签后继续播放，启动器可设置启动时自动播放 kf 背景音乐。
+- 本地音乐目录：`/storage/emulated/0/Android/data/com.dsh.mindustrylauncher/files/kf`（所有实例共享，不随实例切换清空或替换）；启动器音乐页支持“导入音乐”（系统文件选择器多选，自动复制到 `kf`，弹窗显示路径并尽量定位到该目录）。
+- 游戏内播放器：主菜单“载入游戏”右侧与暂停菜单有“音乐”按钮（内置模组 `pfmusic` 1.6 实现，不修改游戏 APK/数据）；打开的是与游戏风格一致的 Mindustry 原生弹窗（BaseDialog，居中显示、不占满全屏），支持播放/暂停、上一首/下一首、15 秒快退/快进、音量、播放模式（顺序播放 / 单曲循环 / 随机播放）、停止、刷新列表与 kf 曲目列表；播放模式写入 kf 下 `.pfmusic_mode` 持久化。
+- 启动器播放器功能：播放/暂停、上一首/下一首、15 秒快退/快进、进度、时长、音量、搜索、播放模式弹窗（顺序播放 / 单曲循环 / 随机播放，SharedPreferences 持久化）、播放列表滚动（整页锁定不滚动）、记住当前选中/播放曲目、启动时自动播放 kf 背景音乐；进入游戏时自动停止启动器音乐，避免与游戏内同时播放。
+- 游戏内播放本地音乐时自动暂停游戏自带音乐（临时将 `musicvol` 置 0 并停止当前音乐，用 kf 下 `.pfmusic_musicvol` 标记原音量；暂停/停止恢复；崩溃后下次启动自动恢复）。
 - 支持 mp3 / flac / wav / ogg / m4a / aac；不包含 QQ 音乐 / 网易云音乐登录或在线曲库。
 
 ### 图形
@@ -80,8 +81,8 @@
 - 固定横屏：检测游戏内“锁定横屏”（`settings.bin` 的 `landscape`）与系统竖屏锁定/旋转方向，载体页与目标 `AndroidLauncher` 强制传感器横屏并在生命周期内持续纠正，修复竖屏锁定下游戏画面缩成中间一条的问题。
 - 版本隔离开关。
 - 自动汉化 / 英文简介翻译（“文/英”开关，默认开启）。
-- 性能优化（重启游戏生效）：极致性能渲染（跳过阴影/光照/黑暗/Bloom，并额外跳过光照收集/护盾/天气；视觉粒子/特效始终完全跳过但保留音效）、双大核绑定、SpriteBatch 排序优化、GLES 状态缓存。
-- 内置性能优化模组（全版本通用，默认开启）：低帧率动态降级、限制/清理过量实体、关闭 MI2 Utilities 建筑库存/物品数量标签。
+- 性能优化（重启游戏生效）：极致性能渲染（跳过阴影/光照/黑暗/Bloom，并额外跳过光照收集/护盾/天气；视觉粒子/特效跟随游戏内“建筑特效”设置，关闭则完全跳过、开启则正常显示，音效始终保留）、双大核绑定、SpriteBatch 排序优化、GLES 状态缓存。
+- 内置模组（全版本通用，默认开启，自动适配各版本 `minGameVersion`）：`pfoptimizer` 1.6（低帧率动态降级、视觉特效跟随建筑特效、关闭 MI2 Utilities 建筑库存/物品数量标签、研究页打开时跳过世界渲染只保留研究界面，退出自动恢复）与 `pfmusic` 1.6（游戏内音乐播放器）。
 - 本地音乐播放器（“音乐”页签）：详见下方“音乐播放器”说明；启动器启动时可选自动播放 kf 背景音乐。
 - 游戏画面比例：16:9（默认）或跟随屏幕，保持比例不拉伸，黑边填充。
 - 自定义背景：从相册/图片选择器选图，居中裁切（`background-size: cover`）、不拉伸，持久保存，可恢复默认。
@@ -100,7 +101,8 @@
    - 每个实例 ID 对应 `filesDir/carrier_slots/<safeId>` 数据槽位，同时映射目标包名的存档、`settings.bin`、`mods` 等目录。
    - 146 / 153 / 160.7 虽然包名同为 `io.anuke.mindustry`，仍按实例槽位隔离。
 3. **覆盖层注入**（可选）
-   - `assets/carrier/` 内按游戏构建号提供三个独立覆盖包：`override_{135,146,153,160}_{renderer,gl20,batch}.zip`，各自为精简的 `classes.dex`，启动时按构建号选择注入。
+   - `assets/carrier/` 内按游戏构建号提供四个版本的独立覆盖包：`override_{135,146,153,160}_{renderer,gl20,batch}.zip`，各自为精简的 `classes.dex`，启动时按构建号选择注入。
+   - 内置模组 `pfoptimizer` 开启时注入 Renderer/EffectState/Effect 覆盖层；研究页打开（`HotOpt.skipWorldDrawForUi()`）时跳过世界渲染并清屏，仅保留研究界面 UI，退出自动恢复。
    - `ovr_mask` 位掩码控制三层（1=Renderer，2=GL20，4=SpriteBatch）；安全模式不注入任何覆盖层。
 4. **模组隔离**
    - 每个实例的模组目录为 `<slot>/mods`；导入模组时复制到该目录，原始来源目录保持不变。
@@ -111,7 +113,9 @@
 ## 自研性能优化
 
 1. **Renderer 覆盖（135.2 / 146 / 153 / 160.7）**
-   - 极致性能渲染（`carrier_fast`）开启时跳过阴影、光照、黑暗、Bloom 四个全屏后期通道；视觉粒子/特效在所有模式下始终跳过创建与绘制，音效保留。
+   - 极致性能渲染（`carrier_fast`）开启时跳过阴影、光照、黑暗、Bloom 四个全屏后期通道；视觉粒子/特效严格跟随游戏内“建筑特效”开关（关闭则完全不创建不绘制；极致性能或低帧率动态降级时同样跳过，开启则正常显示），音效由 `HotOpt.effectsEnabled` 始终保留。
+   - 研究页优化：`pfoptimizer` 脚本调用 `HotOpt.setResearchOpt(true)`，检测到 `Vars.ui.research.isShown()` 为真时清屏并让 `Renderer.draw` 提前返回，跳过世界渲染，退出研究页自动恢复。
+   - 四个版本（135.2 / 146 / 153 / 160.7）的 Renderer 覆盖包由干净原始 smali 重建，修复 146 `Renderer.draw` 的 VerifyError（`register v2 Conflict expected Float`）；覆盖包包含 Renderer + EffectState + Effect，并通过类/字段/方法引用核对。
    - 在帧首/帧尾插入 `FrameStats`，统计真实渲染 FPS、平均/最大帧时间与卡顿帧数，供诊断页读取。
 2. **AndroidGL20 覆盖 + GLES 状态缓存（GLCache）**
    - 缓存并跳过重复的纹理 / FBO / Renderbuffer / Shader / `glEnable` / `glDisable` / 混合 / 视口 / 裁剪 / 深度 / 颜色 / 清屏等状态调用。
@@ -131,7 +135,7 @@
 
 ## 使用步骤
 
-1. 安装 `release/像素工厂启动器-10.0.apk`（首次安装需允许安装未知应用）。
+1. 安装 `release/像素工厂启动器-10.12.apk`（首次安装需允许安装未知应用）。
 2. 打开启动器，按提示开启“所有文件访问权限”（Android 设置 → 特殊应用权限 → 所有文件访问）。
 3. 进入“设置”页，点击“授权数据目录”，在系统选择器停在内部存储的 `Android` 这一层，直接点“使用此文件夹”（不要进入 `Android/data` 子目录）。
 4. 回到“实例”页，点击“导入安装包”，选择手机里的 Mindustry APK。
@@ -148,15 +152,15 @@
 - 模组可包含自定义 GLSL 着色器（非 `16:9` 缩放不改变逻辑分辨率，不会破坏着色器坐标）。
 - 模组启用状态存储在实例数据槽位的 `settings.bin`，不会修改原始模组 zip。
 - 启动器导入模组时会把文件复制到实例私有目录；修改来源目录中的 zip 后，需要在启动器“模组”页删除旧副本并重新导入，才能让游戏内副本同步。
-- 启动器不内置任何模组；`/sdcard/像素工厂/启动器/mods` 中为个人模组存放目录，不属于本仓库。
+- 启动器内置两个通用模组 `pfmusic`（游戏内音乐播放器）与 `pfoptimizer`（性能优化），自动安装并适配 135.2 / 146 / 153 / 160.7；`/sdcard/像素工厂/启动器/mods` 中为个人模组存放目录，不属于本仓库。
 
 ---
 
 ## PC 版（电脑端）
 
-同一仓库、同一 **v10.0 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-10.0.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
+同一仓库、同一 **v10.12 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-10.12.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
 
-- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-10.0.jar`
+- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-10.12.jar`
 - 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”：解析 `steamapps/libraryfolders.vdf`、Windows 注册表与常见路径，支持其他盘符/自定义库），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
 - 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
 - 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
@@ -182,7 +186,7 @@
 - 时长 64 秒 · 1920×1080 · 30fps · H.264 + AAC
 - 原创电子配乐（贴合游戏风格的合成器/鼓点，无版权问题，无人声）
 - 中文逐字打字机字幕，主要展示 PC 版五个页面与弹窗
-- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 10.0 双端同样同仓库、v10.0 Release 同步发布
+- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 10.12 双端同样同仓库、v10.12 Release 同步发布
 - 下载/在线播放：[`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
 - PC 版启动器“设置 → 关于”里也有“观看宣传片”按钮，会外链打开该视频
 
@@ -217,8 +221,8 @@
 ├── csrc/carrier_opt.c                 # 双大核绑定原生库源码
 ├── rust-src/                          # 135.2 Rust 精确帧限速 JNI 模块源码
 ├── docs/
-│   ├── 使用说明.md                    # 使用说明（10.0）
-│   ├── 启动器说明.txt                 # 完整更新记录（至 10.0）
+│   ├── 使用说明.md                    # 使用说明（10.12）
+│   ├── 启动器说明.txt                 # 完整更新记录（至 10.12）
 │   └── screenshot-game.jpg            # 游戏内 60 FPS 实测截图
 ├── pc/                                # PC 版（Windows / Linux / macOS）源码与说明
 │   ├── src/com/dsh/mindustrylauncher/pc/
@@ -227,8 +231,8 @@
 │   ├── build.sh / build.bat
 │   ├── README.md / 使用说明.txt
 ├── release/
-│   ├── 像素工厂启动器-10.0.apk         # Android 已签名发布 APK
-│   └── pixel-factory-launcher-pc-10.0.zip  # PC 版发布包（jar + bat + sh + 说明）
+│   ├── 像素工厂启动器-10.12.apk        # Android 已签名发布 APK
+│   └── pixel-factory-launcher-pc-10.12.zip # PC 版发布包（jar + bat + sh + 说明）
 ```
 
 ---
@@ -279,14 +283,18 @@
 
 ## 更新记录
 
-完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 10.0）。当前版本 10.0（versionCode 104）主要包含：
+完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 10.12）。当前版本 10.12（versionCode 117）主要包含：
 
+- 10.1–10.9：音乐播放器完善（进入游戏自动暂停、模式与曲目记忆、15 秒快退/快进、暂停游戏自带音乐并支持崩溃恢复、`kf` 目录全实例共享）、内置模组自动安装与头像、512×512 启动器图标、切换实例自动同步内置模组。
+- 10.10：修复 146/153 启动闪退（Renderer `VerifyError`），四个版本 Renderer 覆盖包从干净原始 smali 重建；粒子/视觉特效跟随“建筑特效”。
+- 10.11：内置模组 `minGameVersion` 自动适配（135.x → 135，146 及以上 → 136 且 `legacyCompatible=true`），消除 146 模组“不兼容”。
+- 10.12：`pfoptimizer` 1.6 新增研究页异常卡顿优化（打开研究页跳过世界渲染并清屏，只保留研究界面 UI，退出自动恢复）；PC 版同步 10.12。
+- 10.0：新增启动器“音乐”页签与本地 kf 目录背景音乐播放器；游戏主菜单/暂停菜单“音乐”按钮（内置模组实现）。10.0 修订（versionCode 104）：修复启动器音乐页识别 kf 音乐、按键/侧边栏/Logo 缩小以完整显示、粒子特效跟随游戏“建筑特效”设置、游戏内播放器改为原生弹窗（非全屏、游戏风格）、主菜单“载入游戏”右侧加入音乐按钮。
 - 模组 Java/代码模组识别修复（`.class` / `classes.dex` / `main`）。
 - 模组名称、作者、简介清理 Mindustry 颜色标记，统一纯白显示。
-- 自 6.x 起的自研渲染优化、GLES 状态缓存、SpriteBatch 优化、分辨率缩放、双大核、16:9 画面比例、自定义背景等。
+- 自 6.x 起的自研渲染优化、GLES 状态缓存、SpriteBatch 优化、双大核、16:9 画面比例、自定义背景等。
 - 8.7 修订：默认模组来源目录为 `/sdcard/像素工厂/启动器/mods`（存在时），不移动/复制/删除该目录里的原始模组。
-- 9.1 - 9.9：内置性能优化模组（动态画质降级、MI2 Utilities 库存标签关闭）、粒子特效完全跳过且保留音效、修复 GLES 缓存返回值反转、覆盖包缓存强制刷新、嵌套 bundles/mod.json 翻译支持。
-- 10.0：新增启动器“音乐”页签与本地 kf 目录背景音乐播放器；游戏主菜单/暂停菜单“音乐”按钮（内置模组实现）。10.0 修订（versionCode 104）：修复启动器音乐页识别 kf 音乐、按键/侧边栏/Logo 缩小以完整显示、粒子特效跟随游戏“建筑特效”设置、游戏内播放器改为原生弹窗（非全屏、游戏风格）、主菜单“载入游戏”右侧加入音乐按钮（与 PC 版 10.0 同仓库 v10.0 Release 发布）。
+- 9.1 - 9.9：内置性能优化模组（动态画质降级、MI2 Utilities 库存标签关闭）、粒子特效跳过且保留音效、修复 GLES 缓存返回值反转、覆盖包缓存强制刷新、嵌套 bundles/mod.json 翻译支持。
 - 9.0（汇集 8.8 / 8.9 小版本更新）：
   - 实例“编辑详细信息”只保留自定义显示名称与头像，仅保存在启动器内，不改 APK 底层名称/代码/数据。
   - 模组页新增“下载”：游戏内模组浏览器 GitHub 列表（含镜像回退、进度显示、Java Release jar 优先），支持最低版本筛选、模糊搜索、相关度/星标排序；模组简介默认折叠、点按展开。

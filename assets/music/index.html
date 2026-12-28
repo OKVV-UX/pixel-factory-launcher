@@ -57,7 +57,6 @@ input[type=range]{flex:1;min-width:0;accent-color:#ffd166;height:20px}
     <div class="left">
       <div class="now-title" id="nowTitle">未播放</div>
       <div class="now-sub" id="nowSub">本地音乐目录 kf</div>
-      <div class="kfpath" id="kfPath"></div>
       <div class="cover" id="cover">♪</div>
       <div class="progress-row">
         <span id="tCur">00:00</span>
@@ -76,7 +75,7 @@ input[type=range]{flex:1;min-width:0;accent-color:#ffd166;height:20px}
         <div class="vol"><input type="range" id="vol" min="0" max="100" value="100" oninput="onVolume(this.value)"></div>
         <span id="volTxt">100%</span>
       </div>
-      <div class="hint">本地导入会复制到 kf 目录；退出本界面后音乐继续播放。支持 mp3 / flac / wav / ogg / m4a / aac。</div>
+      <div class="hint">本地导入的音乐会复制到本地目录；退出本界面后音乐继续播放。支持 mp3 / flac / wav / ogg / m4a / aac。</div>
     </div>
     <div class="right">
       <input class="search" id="search" placeholder="搜索本地音乐" oninput="renderList()">
@@ -143,7 +142,7 @@ function renderList(){
   LIST_SIG = sig;
   $("#count").textContent = arr.length + " 首";
   if(!arr.length){
-    box.innerHTML = '<div class="empty">' + (TRACKS.length ? '没有匹配的音乐' : '暂无本地音乐<br>点击右上角“导入音乐”，或把音乐文件放入下方 kf 目录') + '</div>';
+    box.innerHTML = '<div class="empty">' + (TRACKS.length ? '没有匹配的音乐' : '暂无本地音乐<br>点击右上角“导入音乐”添加') + '</div>';
     return;
   }
   var h = "";
@@ -237,7 +236,7 @@ function refreshAll(){
 function pickFiles(){ call("pickFiles"); }
 function closePlayer(){ call("close"); }
 window.__onMusicImported = function(count){
-  toast("已导入 " + (count || 0) + " 首到 kf 目录");
+  toast((count || 0) > 0 ? ("已导入 " + count + " 首音乐") : "未导入音乐");
   loadTracks(true);
 };
 window.__musicRefresh = function(){ loadTracks(true); };
@@ -246,8 +245,6 @@ document.addEventListener("DOMContentLoaded", function(){
   seek.addEventListener("change", function(){ commitSeek(this.value); });
   seek.addEventListener("touchend", function(){ commitSeek(this.value); });
   seek.addEventListener("mouseup", function(){ commitSeek(this.value); });
-  var kf = call("getKfPath");
-  if(kf) $("#kfPath").textContent = "kf 目录：" + kf;
   refreshAll();
   pollTimer = setInterval(function(){ if(!seeking) refreshState(); else { var r = call("getState"); try{ var s = JSON.parse(r || "{}"); if(s && s.ok) STATE = s; }catch(e){} } }, 400);
 });

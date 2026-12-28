@@ -12,6 +12,12 @@ public class HotOpt{
     private static volatile boolean dynamicLow = false;
     private static volatile boolean builtinOpt = true;
     private static volatile boolean userEffectsEnabled = true;
+    private static volatile boolean researchOpt = false;
+    private static volatile boolean uiReflectInit = false;
+    private static volatile boolean uiReflectOk = false;
+    private static java.lang.reflect.Field uiField, researchField, rendererField, clearColorField, graphicsField, stateField;
+    private static java.lang.reflect.Method researchIsShown, isGameMethod, clearMethod;
+    private static Class<?> colorClass;
     private static long effectWindowStart = 0L;
     private static int effectCount = 0;
     private static long lastHudScan = 0L;
@@ -21,6 +27,60 @@ public class HotOpt{
     public static void setDynamicLow(boolean on){ dynamicLow = on; }
     public static boolean isDynamicLow(){ return dynamicLow; }
     public static void setBuiltinOpt(boolean on){ builtinOpt = on; }
+    /** 由内置优化模组 pfoptimizer 脚本启用：研究页打开时跳过世界渲染，避免异常卡顿。 */
+    public static void setResearchOpt(boolean on){ researchOpt = on; }
+
+    private static boolean initUiReflect(){
+        if(uiReflectInit) return uiReflectOk;
+        uiReflectInit = true;
+        try{
+            ClassLoader cl = HotOpt.class.getClassLoader();
+            Class<?> vars = Class.forName("mindustry.Vars", false, cl);
+            Class<?> core = Class.forName("arc.Core", false, cl);
+            Class<?> gfx = Class.forName("arc.graphics.Graphics", false, cl);
+            colorClass = Class.forName("arc.graphics.Color", false, cl);
+            Class<?> uiCls = Class.forName("mindustry.core.UI", false, cl);
+            Class<?> stateCls = Class.forName("mindustry.core.GameState", false, cl);
+            Class<?> rendererCls = Class.forName("mindustry.core.Renderer", false, cl);
+            uiField = vars.getField("ui");
+            stateField = vars.getField("state");
+            rendererField = vars.getField("renderer");
+            graphicsField = core.getField("graphics");
+            researchField = uiCls.getField("research");
+            clearColorField = rendererCls.getField("clearColor");
+            researchIsShown = researchField.getType().getMethod("isShown");
+            isGameMethod = stateCls.getMethod("isGame");
+            clearMethod = gfx.getMethod("clear", colorClass);
+            uiReflectOk = true;
+        }catch(Throwable ignored){
+            uiReflectOk = false;
+        }
+        return uiReflectOk;
+    }
+
+    /** 仅在游戏内研究页显示时返回 true，并清屏后让 Renderer.draw 提前返回；UI 仍正常绘制。 */
+    public static boolean skipWorldDrawForUi(){
+        if(!builtinOpt || !researchOpt) return false;
+        if(!initUiReflect()) return false;
+        try{
+            Object state = stateField.get(null);
+            if(state == null) return false;
+            Object isGame = isGameMethod.invoke(state);
+            if(!(isGame instanceof Boolean) || !((Boolean)isGame)) return false;
+            Object ui = uiField.get(null);
+            if(ui == null) return false;
+            Object research = researchField.get(ui);
+            if(research == null) return false;
+            Object shown = researchIsShown.invoke(research);
+            if(!(shown instanceof Boolean) || !((Boolean)shown)) return false;
+            Object renderer = rendererField.get(null);
+            Object graphics = graphicsField.get(null);
+            if(renderer == null || graphics == null) return false;
+            Object clearColor = clearColorField.get(renderer);
+            clearMethod.invoke(graphics, clearColor);
+            return true;
+        }catch(Throwable ignored){ return false; }
+    }
 
     /** 记录游戏内“建筑特效”设置，同时强制特效系统保持启用以保证音效始终播放。 */
     public static boolean effectsEnabled(boolean user){ userEffectsEnabled = user; return true; }

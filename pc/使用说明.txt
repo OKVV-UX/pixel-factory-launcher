@@ -1,4 +1,4 @@
-像素工厂启动器 PC 版 10.0（配套 Android 版 10.0）
+像素工厂启动器 PC 版 10.12（配套 Android 版 10.12）
 ================================================
 
 专门用于在电脑上玩 Mindustry 的启动器：管理多个游戏 JAR 实例、隔离数据目录、
@@ -12,7 +12,7 @@
 二、启动方法
 - Windows：解压后双击“启动器.bat”。
 - Linux / macOS：终端里运行 ./启动器.sh，或执行：
-  java -jar PixelFactoryLauncher-PC-10.0.jar
+  java -jar PixelFactoryLauncher-PC-10.12.jar
 - 首次启动会在用户目录创建配置目录：
   Windows：%USERPROFILE%\.pixel-factory-launcher
   Linux/macOS：~/.pixel-factory-launcher
@@ -74,6 +74,6 @@
 
 七、项目与免责声明
 - 项目地址：https://github.com/OKVV-UX/pixel-factory-launcher
-  （Android 版 10.0 与 PC 版 10.0 在同一个仓库与同一个 v10.0 Release 发布）
+  （Android 版 10.12 与 PC 版 10.12 在同一个仓库与同一个 v10.12 Release 发布）
 - 本工具仅供学习与个人使用，与 Mindustry 官方（Anuke）无关，不包含 Mindustry 游戏本体。
 - 请仅用于你自己合法持有的游戏与模组；使用风险由使用者自行承担。

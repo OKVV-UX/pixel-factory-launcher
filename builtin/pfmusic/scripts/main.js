@@ -6,12 +6,140 @@ var currentIndex = -1;
 var player = null;
 var wantPlaying = false;
 var shuffleMode = false;
-var repeatMode = 0; // 0=列表循环 1=单曲循环 2=顺序播放
+var repeatMode = 0; // 0=列表循环(顺序) 1=单曲循环
+var modeDialog = null;
+var gameMusicMuted = false;
+var savedGameMusicVol = -1;
+var gameMusicMarkerChecked = false;
+var GAME_MUSIC_MARKER = ".pfmusic_musicvol";
 var musicVolume = 1.0;
 var lastStartMs = 0;
 var lastTickMs = 0;
 var mainMenuAdded = false;
 var ui = null;
+
+
+// ---------- 播放模式持久化（重进游戏后保持随机/循环选择） ----------
+var modeLoaded = false;
+function modeFile(){
+    return new Packages.java.io.File(kfDir(), ".pfmusic_mode");
+}
+function applyMode(mode){
+    if(mode == "shuffle"){ shuffleMode = true; repeatMode = 0; }
+    else if(mode == "single"){ shuffleMode = false; repeatMode = 1; }
+    else { shuffleMode = false; repeatMode = 0; }
+}
+function currentMode(){
+    if(shuffleMode) return "shuffle";
+    return repeatMode == 1 ? "single" : "order";
+}
+function loadMode(){
+    if(modeLoaded) return;
+    modeLoaded = true;
+    try {
+        var f = modeFile();
+        if(f.isFile()){
+            var reader = new Packages.java.io.BufferedReader(new Packages.java.io.InputStreamReader(new Packages.java.io.FileInputStream(f), "UTF-8"));
+            var line = reader.readLine();
+            reader.close();
+            if(line != null){
+                var txt = String(line).replace(/\s/g, "");
+                if(txt == "order" || txt == "single" || txt == "shuffle"){
+                    applyMode(txt);
+                } else {
+                    var parts = txt.split(",");
+                    if(parts.length >= 2){
+                        applyMode(parts[0] == "1" ? "shuffle" : (parts[1] == "1" ? "single" : "order"));
+                    }
+                }
+            }
+        }
+    } catch(e){}
+}
+function saveMode(){
+    try {
+        var dir = kfDir();
+        if(!dir.exists()) dir.mkdirs();
+        var writer = new Packages.java.io.OutputStreamWriter(new Packages.java.io.FileOutputStream(modeFile()), "UTF-8");
+        writer.write(currentMode());
+        writer.close();
+    } catch(e){}
+}
+
+// ---------- 游戏内播放本地音乐时暂停游戏自带音乐（临时将 musicvol 置 0，停止后恢复） ----------
+function gameMusicMarkerFile(){
+    return new Packages.java.io.File(kfDir(), GAME_MUSIC_MARKER);
+}
+function readGameMusicMarker(){
+    try {
+        var f = gameMusicMarkerFile();
+        if(!f.isFile()) return -1;
+        var r = new Packages.java.io.BufferedReader(new Packages.java.io.InputStreamReader(new Packages.java.io.FileInputStream(f), "UTF-8"));
+        var line = r.readLine();
+        r.close();
+        var v = parseInt(String(line).replace(/\s/g, ""), 10);
+        return (!isNaN(v) && v >= 0 && v <= 100) ? v : -1;
+    } catch(e){ return -1; }
+}
+function writeGameMusicMarker(v){
+    try {
+        var dir = kfDir();
+        if(!dir.exists()) dir.mkdirs();
+        var w = new Packages.java.io.OutputStreamWriter(new Packages.java.io.FileOutputStream(gameMusicMarkerFile()), "UTF-8");
+        w.write(String(v));
+        w.close();
+    } catch(e){}
+}
+function deleteGameMusicMarker(){
+    try { var f = gameMusicMarkerFile(); if(f.isFile()) f.delete(); } catch(e){}
+}
+function restoreGameMusicMarkerOnce(){
+    if(gameMusicMarkerChecked) return;
+    try {
+        var st = Packages.arc.Core.settings;
+        if(st == null) return;
+        gameMusicMarkerChecked = true;
+        var v = readGameMusicMarker();
+        if(v >= 0){
+            st.put("musicvol", Packages.java.lang.Integer.valueOf(v));
+            deleteGameMusicMarker();
+        }
+    } catch(e){}
+}
+function muteGameMusic(){
+    if(gameMusicMuted) return;
+    try {
+        var st = Packages.arc.Core.settings;
+        if(st == null) return;
+        var cur = st.getInt("musicvol", 100);
+        savedGameMusicVol = cur;
+        if(cur > 0){
+            writeGameMusicMarker(cur);
+            st.put("musicvol", Packages.java.lang.Integer.valueOf(0));
+        }
+        gameMusicMuted = true;
+        try {
+            if(Vars.control != null && Vars.control.sound != null) Vars.control.sound.stop();
+        } catch(e2){}
+    } catch(e){}
+}
+function unmuteGameMusic(){
+    if(!gameMusicMuted) return;
+    gameMusicMuted = false;
+    try {
+        var v = savedGameMusicVol;
+        if(v < 0) v = readGameMusicMarker();
+        if(v >= 0){
+            Packages.arc.Core.settings.put("musicvol", Packages.java.lang.Integer.valueOf(v));
+            deleteGameMusicMarker();
+        }
+    } catch(e){}
+    savedGameMusicVol = -1;
+}
+function syncGameMusic(){
+    if(wantPlaying) muteGameMusic();
+    else unmuteGameMusic();
+}
 
 function toast(msg){
     try { Vars.ui.showInfoToast(String(msg), 2); } catch(e){}
@@ -156,10 +284,7 @@ function nextIndex(auto){
         return n;
     }
     var i = currentIndex + 1;
-    if(i >= playlist.length){
-        if(auto && repeatMode == 2) return -1;
-        i = 0;
-    }
+    if(i >= playlist.length) i = 0;
     if(i < 0) i = 0;
     return i;
 }
@@ -207,17 +332,59 @@ function changeVolume(delta){
     refreshUI();
 }
 
-function toggleShuffle(){
-    shuffleMode = !shuffleMode;
-    refreshUI();
+function modeTitle(mode){
+    if(mode == "single") return "单曲循环";
+    if(mode == "shuffle") return "随机播放";
+    return "顺序播放";
 }
-
-function cycleRepeat(){
-    repeatMode = (repeatMode + 1) % 3;
+function setPlayMode(mode){
+    applyMode(mode);
+    saveMode();
     if(player != null){
         try { player.setLooping(repeatMode == 1); } catch(e){}
     }
     refreshUI();
+}
+function ensureModeDialog(){
+    if(modeDialog != null) return modeDialog;
+    var D = Packages.mindustry.ui.dialogs.BaseDialog;
+    modeDialog = new D("播放模式");
+    var mc = modeDialog.cont;
+    ui.modeBtns = {};
+    var modes = ["order", "single", "shuffle"];
+    for(var i = 0; i < modes.length; i++){
+        (function(m){
+            var b = makeButton(modeTitle(m), function(){
+                setPlayMode(m);
+                updateModeButtons();
+                try { modeDialog.hide(); } catch(e){}
+            }, 300, 44, 1);
+            mc.add(b).size(300, 44).pad(6).row();
+            ui.modeBtns[m] = b;
+        })(modes[i]);
+    }
+    try { modeDialog.addCloseButton(); } catch(e){}
+    return modeDialog;
+}
+function updateModeButtons(){
+    if(ui == null || ui.modeBtns == null) return;
+    var cur = currentMode();
+    var modes = ["order", "single", "shuffle"];
+    for(var i = 0; i < modes.length; i++){
+        try {
+            var m = modes[i];
+            ui.modeBtns[m].getLabel().setColor(m == cur ? Packages.mindustry.graphics.Pal.accent : Packages.arc.graphics.Color.white);
+        } catch(e){}
+    }
+}
+function openModeDialog(){
+    try {
+        ensureModeDialog();
+        updateModeButtons();
+        modeDialog.show();
+    } catch(e){
+        toast("打开播放模式失败: " + e);
+    }
 }
 
 function makeButton(text, fn, w, h, scale){
@@ -309,29 +476,27 @@ function buildDialog(){
     cont.add(ui.time).padBottom(3).row();
 
     var row1 = new Packages.arc.scene.ui.layout.Table();
-    ui.btnPrev = makeButton("上一首", function(){ prevTrack(); }, 94, 42, 1);
-    ui.btnPlay = makeButton("播放", function(){ togglePlay(); }, 112, 42, 1);
-    ui.btnNext = makeButton("下一首", function(){ nextTrack(); }, 94, 42, 1);
-    ui.btnStop = makeButton("停止", function(){ stopPlayback(); }, 72, 42, 1);
-    row1.add(ui.btnPrev).size(94, 42).pad(3);
-    row1.add(ui.btnPlay).size(112, 42).pad(3);
-    row1.add(ui.btnNext).size(94, 42).pad(3);
-    row1.add(ui.btnStop).size(72, 42).pad(3);
+    ui.btnBack15 = makeButton("«15秒", function(){ seekBy(-15000); }, 78, 42, 0.9);
+    ui.btnPrev = makeButton("上一首", function(){ prevTrack(); }, 88, 42, 1);
+    ui.btnPlay = makeButton("播放", function(){ togglePlay(); }, 104, 42, 1);
+    ui.btnNext = makeButton("下一首", function(){ nextTrack(); }, 88, 42, 1);
+    ui.btnFwd15 = makeButton("15秒»", function(){ seekBy(15000); }, 78, 42, 0.9);
+    row1.add(ui.btnBack15).size(78, 42).pad(2);
+    row1.add(ui.btnPrev).size(88, 42).pad(2);
+    row1.add(ui.btnPlay).size(104, 42).pad(2);
+    row1.add(ui.btnNext).size(88, 42).pad(2);
+    row1.add(ui.btnFwd15).size(78, 42).pad(2);
     cont.add(row1).pad(2).row();
 
     var row2 = new Packages.arc.scene.ui.layout.Table();
-    ui.btnBack = makeButton("«10秒", function(){ seekBy(-10000); }, 68, 38, 0.85);
-    ui.btnFwd = makeButton("10秒»", function(){ seekBy(10000); }, 68, 38, 0.85);
-    ui.btnVolDown = makeButton("音量-", function(){ changeVolume(-0.1); }, 66, 38, 0.85);
-    ui.btnVolUp = makeButton("音量+", function(){ changeVolume(0.1); }, 66, 38, 0.85);
-    ui.btnShuffle = makeButton("随机:关", function(){ toggleShuffle(); }, 88, 38, 0.85);
-    ui.btnRepeat = makeButton("循环:列表", function(){ cycleRepeat(); }, 104, 38, 0.85);
-    row2.add(ui.btnBack).size(68, 38).pad(2);
-    row2.add(ui.btnFwd).size(68, 38).pad(2);
-    row2.add(ui.btnVolDown).size(66, 38).pad(2);
-    row2.add(ui.btnVolUp).size(66, 38).pad(2);
-    row2.add(ui.btnShuffle).size(88, 38).pad(2);
-    row2.add(ui.btnRepeat).size(104, 38).pad(2);
+    ui.btnMode = makeButton("顺序播放", function(){ openModeDialog(); }, 128, 38, 0.9);
+    ui.btnVolDown = makeButton("音量-", function(){ changeVolume(-0.1); }, 78, 38, 0.85);
+    ui.btnVolUp = makeButton("音量+", function(){ changeVolume(0.1); }, 78, 38, 0.85);
+    ui.btnStop = makeButton("停止", function(){ stopPlayback(); }, 72, 38, 0.85);
+    row2.add(ui.btnMode).size(128, 38).pad(2);
+    row2.add(ui.btnVolDown).size(78, 38).pad(2);
+    row2.add(ui.btnVolUp).size(78, 38).pad(2);
+    row2.add(ui.btnStop).size(72, 38).pad(2);
     cont.add(row2).pad(2).row();
 
     ui.head = new Packages.arc.scene.ui.Label("本地目录 kf · 共 0 首");
@@ -367,8 +532,8 @@ function refreshUI(){
     try { ui.now.setText(name); } catch(e){}
     try { ui.time.setText(fmtTime(pos) + " / " + fmtTime(dur) + "   音量 " + Math.round(musicVolume * 100) + "%"); } catch(e){}
     try { ui.btnPlay.setText(wantPlaying ? "暂停" : "播放"); } catch(e){}
-    try { ui.btnShuffle.setText("随机:" + (shuffleMode ? "开" : "关")); } catch(e){}
-    try { ui.btnRepeat.setText(repeatMode == 0 ? "循环:列表" : (repeatMode == 1 ? "循环:单曲" : "循环:顺序")); } catch(e){}
+    try { ui.btnMode.setText(modeTitle(currentMode())); } catch(e){}
+    try { updateModeButtons(); } catch(e){}
     if(ui.trackLabels != null){
         for(var i = 0; i < ui.trackLabels.length; i++){
             try {
@@ -503,6 +668,8 @@ function ensurePauseButton(){
 var tickFn = function(){
     try { ensureMainMenuButton(); } catch(e){}
     try { ensurePauseButton(); } catch(e){}
+    try { restoreGameMusicMarkerOnce(); } catch(e){}
+    try { syncGameMusic(); } catch(e){}
     var now = 0;
     try { now = Packages.java.lang.System.currentTimeMillis(); } catch(e){}
     if(now - lastTickMs < 200) return;
@@ -513,5 +680,6 @@ var tickFn = function(){
     } catch(e){}
 };
 
+try { loadMode(); } catch(e){}
 try { Events.run(Trigger.update, run(tickFn)); } catch(e){ try { Events.run(Trigger.update, tickFn); } catch(e2){} }
 try { Events.run(Trigger.uiDrawBegin, run(tickFn)); } catch(e){ try { Events.run(Trigger.uiDrawBegin, tickFn); } catch(e2){} }

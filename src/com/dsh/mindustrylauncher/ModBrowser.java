@@ -16,7 +16,7 @@ import java.util.zip.*;
  * - auto Chinese localization (bundles + mod description) during download
  */
 public class ModBrowser{
-    public static final String UA = "Mozilla/5.0 (Linux; Android) MindustryLauncher/10.0";
+    public static final String UA = "Mozilla/5.0 (Linux; Android) MindustryLauncher/10.12";
 
     public static class Job{
         public final String id;

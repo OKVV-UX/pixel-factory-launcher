@@ -1508,7 +1508,7 @@ public class MainFrame extends JFrame{
         a1.setAlignmentX(Component.LEFT_ALIGNMENT);
         about.add(a1);
         about.add(Ui.vspace(6));
-        JTextArea aDesc = Ui.textArea("专门用于在电脑上玩 Mindustry 的配套启动器：管理多个游戏 JAR 实例、隔离数据目录、模组启用/禁用与版本隔离、图形设置预设、启动与诊断日志。\n配套 Android 版 10.0 与本 PC 版 10.0 同仓库发布：" + Util.PROJECT_URL + "\n\n本工具仅供学习与个人使用，与 Mindustry 官方无关；不包含游戏本体，请使用你合法持有的游戏 JAR。", true, false, null);
+        JTextArea aDesc = Ui.textArea("专门用于在电脑上玩 Mindustry 的配套启动器：管理多个游戏 JAR 实例、隔离数据目录、模组启用/禁用与版本隔离、图形设置预设、启动与诊断日志。\n配套 Android 版 " + Util.APP_VERSION + " 与本 PC 版 " + Util.APP_VERSION + " 同仓库发布：" + Util.PROJECT_URL + "\n\n本工具仅供学习与个人使用，与 Mindustry 官方无关；不包含游戏本体，请使用你合法持有的游戏 JAR。", true, false, null);
         aDesc.setFont(Ui.font(12.5f, false));
         aDesc.setAlignmentX(Component.LEFT_ALIGNMENT);
         about.add(aDesc);

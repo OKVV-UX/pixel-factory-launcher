@@ -1,6 +1,7 @@
 package com.dsh.mindustrylauncher;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -30,8 +31,35 @@ public class MusicManager{
     private float volume = 1f;
     private boolean completed = false;
     private final Random random = new Random();
+    private SharedPreferences prefs;
 
     private MusicManager(){}
+
+    /** 读取并持久化播放模式（随机/循环），重进启动器后保持上次选择。 */
+    public synchronized void initPrefs(Context ctx){
+        if(prefs != null) return;
+        try{
+            prefs = ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE);
+            shuffle = prefs.getBoolean("music_shuffle", false);
+            int r = prefs.getInt("music_repeat", 1);
+            if(r == 0) r = 1; // 旧版“顺序停止”统一为“顺序播放（列表循环）”
+            repeat = r < 0 ? 1 : (r > 2 ? 2 : r);
+            String savedPath = prefs.getString("music_path", "");
+            if(savedPath != null && !savedPath.isEmpty() && new File(savedPath).isFile()){
+                currentPath = savedPath;
+            }
+        }catch(Throwable ignored){}
+    }
+
+    private void savePrefs(){
+        try{
+            if(prefs != null) prefs.edit()
+                .putBoolean("music_shuffle", shuffle)
+                .putInt("music_repeat", repeat)
+                .putString("music_path", currentPath == null ? "" : currentPath)
+                .apply();
+        }catch(Throwable ignored){}
+    }
 
     public static String queryDisplayName(Context ctx, Uri uri){
         Cursor c = null;
@@ -204,6 +232,7 @@ public class MusicManager{
             currentPath = path;
             index = idx;
             completed = false;
+            savePrefs();
             return "";
         }catch(Throwable t){
             releasePlayer();
@@ -224,8 +253,18 @@ public class MusicManager{
         return n;
     }
 
+    /** 进入游戏前停止启动器音乐，避免游戏内播放器与启动器同时出声。 */
+    public synchronized void stopForGame(){
+        try{
+            if(player != null && player.isPlaying()) player.pause();
+        }catch(Throwable ignored){}
+    }
+
     public synchronized void toggle(){
-        if(player == null) return;
+        if(player == null){
+            if(currentPath != null && !currentPath.isEmpty()) play(currentPath);
+            return;
+        }
         try{
             if(player.isPlaying()) player.pause();
             else player.start();
@@ -261,8 +300,8 @@ public class MusicManager{
         try{ if(player != null) player.setVolume(volume, volume); }catch(Throwable ignored){}
     }
 
-    public synchronized void setShuffle(boolean on){ shuffle = on; }
-    public synchronized void setRepeat(int mode){ repeat = mode < 0 ? 0 : (mode > 2 ? 2 : mode); }
+    public synchronized void setShuffle(boolean on){ shuffle = on; savePrefs(); }
+    public synchronized void setRepeat(int mode){ repeat = mode < 0 ? 0 : (mode > 2 ? 2 : mode); savePrefs(); }
 
     public synchronized JSONObject state(){
         JSONObject o = new JSONObject();
