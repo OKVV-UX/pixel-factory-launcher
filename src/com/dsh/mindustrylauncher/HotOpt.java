@@ -11,6 +11,7 @@ public class HotOpt{
     private static volatile boolean carrierFast = false;
     private static volatile boolean dynamicLow = false;
     private static volatile boolean builtinOpt = true;
+    private static volatile boolean userEffectsEnabled = true;
     private static long effectWindowStart = 0L;
     private static int effectCount = 0;
     private static long lastHudScan = 0L;
@@ -21,10 +22,10 @@ public class HotOpt{
     public static boolean isDynamicLow(){ return dynamicLow; }
     public static void setBuiltinOpt(boolean on){ builtinOpt = on; }
 
-    /** 强制特效系统保持启用，保证 SoundEffect 音效始终播放（不因游戏内“建筑特效”关或优化而静音）。 */
-    public static boolean effectsEnabled(boolean user){ return true; }
-    /** 视觉粒子/特效始终跳过：不创建也不绘制，仅保留音效与游戏逻辑。 */
-    public static boolean effectsVisualEnabled(){ return false; }
+    /** 记录游戏内“建筑特效”设置，同时强制特效系统保持启用以保证音效始终播放。 */
+    public static boolean effectsEnabled(boolean user){ userEffectsEnabled = user; return true; }
+    /** 视觉粒子/特效跟随游戏内“建筑特效”：关闭时完全不创建不绘制，开启时正常显示；音效由 effectsEnabled 单独保留。 */
+    public static boolean effectsVisualEnabled(){ return userEffectsEnabled; }
     public static boolean lightEnabled(boolean user){ return user && !carrierFast && !dynamicLow; }
     public static boolean shieldsEnabled(boolean user){ return user && !carrierFast && !dynamicLow; }
     public static boolean weatherEnabled(boolean user){ return user && !carrierFast && !dynamicLow; }

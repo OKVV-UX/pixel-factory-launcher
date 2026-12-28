@@ -172,6 +172,43 @@ html[data-tab="instances"]{overflow-y:hidden}
   .music-item.active{background:#243247;border-color:var(--accent)}
   .music-item .idx{width:22px;color:var(--muted);font-size:11px;text-align:right;flex:0 0 auto}
   .music-item .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* compact UI scale */
+  body{padding:8px 10px 76px 114px;font-size:13px}
+  .top{width:102px;padding:8px 6px 12px}
+  .brand-title{margin:0 0 6px;gap:3px}
+  .brand-logo{width:88px}
+  .brand-sub{font-size:10.5px;letter-spacing:1.4px}
+  .tabs{gap:5px}
+  .tab{padding:7px 4px;font-size:12.5px;border-radius:7px}
+  .btn{padding:5px 9px;font-size:12px;border-radius:7px}
+  .btn.sm{padding:4px 7px;font-size:11px;border-radius:6px}
+  .card{padding:9px 10px;margin-bottom:8px;border-radius:9px}
+  .section-title{font-size:12px;margin:10px 0 6px}
+  .settings-row{padding:6px 0}
+  .settings-row .lbl{font-size:12px}
+  .mod-avatar,.inst-avatar{width:48px;height:48px;border-radius:10px}
+  .mod-avatar-text,.inst-avatar-text{font-size:20px}
+  .title{font-size:13px}
+  .small{font-size:11px}
+  .music-wrap{gap:10px;min-height:0}
+  .music-left{padding:9px 10px}
+  .music-right{max-height:480px;padding:8px 10px}
+  .music-title{font-size:15px}
+  .music-cover{height:96px;margin:6px 0;font-size:38px}
+  .music-ctrl{margin-top:6px;gap:8px}
+  .music-ctrl .btn{height:31px;min-width:40px;font-size:15px;padding:3px 6px}
+  .music-ctrl .play{min-width:52px}
+  .music-vol{margin-top:6px}
+  .music-search{padding:6px 8px;font-size:12px}
+  .music-item{padding:6px 8px;font-size:12px}
+  .ls-current{min-width:150px;max-width:240px}
+  .ls-current-btn{font-size:13px}
+  .ls-launch{min-width:98px;padding:9px 16px;font-size:16px}
+  .fs{left:114px;right:10px;bottom:72px;font-size:12px;padding:8px 10px}
+  .dl-float{width:200px;font-size:11px;padding:7px 9px;top:8px;right:8px}
+  .iso-box{padding:8px 10px}
+  .empty{padding:18px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -526,6 +563,12 @@ function call(fn){
   }catch(e){
     return {ok:false, error:String(e)};
   }
+}
+function rawCall(fn){
+  try{
+    const args = Array.prototype.slice.call(arguments, 1);
+    return String(window.And[fn].apply(window.And, args));
+  }catch(e){ return ""; }
 }
 function callVoid(fn){
   try{ window.And[fn].apply(window.And, Array.prototype.slice.call(arguments, 1)); }catch(e){ toast("错误: " + e, true); }
@@ -1813,11 +1856,11 @@ async function loadSettings(){
   const builtinOpt = INFO.builtinOpt !== false;
   h += `<div class="card iso-box"><label class="row">
     <input type="checkbox" ${builtinOpt ? 'checked' : ''} onchange="toggleBuiltinOpt(this.checked)">
-    <div class="grow"><b>内置性能优化模组（全版本通用）</b><div class="small muted">视觉粒子/特效在所有模式下始终完全跳过（不创建、不绘制，保留全部音效，包括游戏内“建筑特效”关闭时的音效）；内置优化模组还提供低帧率自动关闭光照/护盾/天气与 MI2 Utilities 建筑库存标签关闭。</div></div>
+    <div class="grow"><b>内置性能优化模组（全版本通用）</b><div class="small muted">粒子/烟雾等视觉特效与游戏内“建筑特效”开关联动：关闭“建筑特效”时完全不创建不绘制，开启时正常显示，且音效始终保留；低帧率时自动关闭光照/护盾/天气；同时关闭 MI2 Utilities 建筑库存标签。</div></div>
   </label></div>`;
   h += `<div class="card iso-box"><label class="row">
     <input type="checkbox" ${carrierFast ? 'checked' : ''} onchange="toggleCarrierFast(this.checked)">
-    <div class="grow"><b>极致性能渲染（阴影/光照/黑暗/Bloom + 特效精简）</b><div class="small muted">通过载体覆盖对应版本 Renderer：跳过阴影、光照、黑暗、Bloom 四个全屏后期通道，并额外关闭粒子特效创建、护盾/建造光束 FBO、光照收集与天气渲染，减少建筑/单位密集和物品高速流转时的卡顿；建筑、单位、子弹本体仍正常显示，画面会变亮、没有墙体阴影与粒子特效。支持 135.2 / 146 / 153 / 160.7。</div></div>
+    <div class="grow"><b>极致性能渲染（阴影/光照/黑暗/Bloom + 特效精简）</b><div class="small muted">通过载体覆盖对应版本 Renderer：跳过阴影、光照、黑暗、Bloom 四个全屏后期通道，并跳过护盾/建造光束 FBO、光照收集与天气渲染；建筑、单位、子弹本体正常显示，画面会变亮、没有墙体阴影。粒子/烟雾等视觉特效跟随游戏内“建筑特效”开关：关闭时完全跳过，开启时正常显示（音效始终保留）。支持 135.2 / 146 / 153 / 160.7。</div></div>
   </label></div>`;
   h += `<div class="card iso-box"><label class="row">
     <input type="checkbox" ${bigcore ? 'checked' : ''} onchange="toggleBigCore(this.checked)">
@@ -1981,6 +2024,7 @@ let MUSIC_TRACKS = [];
 let MUSIC_STATE = {ok:false,path:"",playing:false,position:0,duration:0,volume:1,shuffle:false,repeat:0};
 let MUSIC_TIMER = null;
 let MUSIC_SEEKING = false;
+let MUSIC_LIST_SIG = "";
 
 function musicBaseName(p){
   const s = String(p || "");
@@ -2022,20 +2066,21 @@ function loadMusic(){
       <div class="music-list" id="muList"></div>
     </div>
   </div>`;
-  const kp = call("musicKfPath");
+  const kp = rawCall("musicKfPath");
   if(kp && $("#muKfPath")) $("#muKfPath").textContent = kp;
   musicRefresh(false);
   MUSIC_TIMER = setInterval(musicPoll, 400);
 }
 function musicRefresh(showToast){
-  const raw = call("musicList");
+  MUSIC_LIST_SIG = "";
+  const raw = rawCall("musicList");
   try{ MUSIC_TRACKS = JSON.parse(raw || "[]"); }catch(e){ MUSIC_TRACKS = []; }
   call("musicSetPlaylist", JSON.stringify(MUSIC_TRACKS.map(t => t.path)));
   musicPoll();
   if(showToast) toast("已刷新音乐列表：" + MUSIC_TRACKS.length + " 首");
 }
 function musicPoll(){
-  const r = call("musicState");
+  const r = rawCall("musicState");
   try{ MUSIC_STATE = JSON.parse(r || "{}"); }catch(e){ return; }
   if(!MUSIC_STATE || !MUSIC_STATE.ok) return;
   const titleEl = $("#muTitle");
@@ -2075,6 +2120,10 @@ function musicRenderList(){
   const box = $("#muList");
   if(!box) return;
   const arr = musicFiltered();
+  const q = (($("#muSearch") || {}).value || "");
+  const sig = arr.length + "|" + (MUSIC_STATE.path || "") + "|" + (MUSIC_STATE.playing ? "1" : "0") + "|" + q + "|" + (MUSIC_TRACKS.length ? MUSIC_TRACKS[0].path : "");
+  if(sig === MUSIC_LIST_SIG) return;
+  MUSIC_LIST_SIG = sig;
   const cnt = $("#muCount");
   if(cnt) cnt.textContent = arr.length + " 首";
   if(!arr.length){
@@ -2140,11 +2189,11 @@ function musicPickFiles(){ call("musicPickFiles"); }
 function musicAutoCheck(){
   try{
     if(localStorage.getItem('musicAuto') === '0') return;
-    const r = call("musicState");
+    const r = rawCall("musicState");
     let st = {};
     try{ st = JSON.parse(r || "{}"); }catch(e){}
     if(st && st.ok && st.path) return;
-    const raw = call("musicList");
+    const raw = rawCall("musicList");
     let tracks = [];
     try{ tracks = JSON.parse(raw || "[]"); }catch(e){}
     if(!tracks.length) return;

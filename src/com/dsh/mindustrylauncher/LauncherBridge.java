@@ -882,7 +882,7 @@ public class LauncherBridge{
             final boolean fast = isCarrierFastEnabled(instId);
             final boolean bigcore = isBigCoreEnabled(instId);
             final boolean builtinOpt = prefs().getBoolean("builtin_opt", true);
-            int mask = 1; // 始终注入 Renderer/Effect 覆盖层：视觉粒子特效恒定跳过，音效保留
+            int mask = 1; // 始终注入 Renderer/Effect 覆盖层：视觉粒子特效跟随游戏“建筑特效”设置，音效保留
             if(glCache) mask |= 2;
             if(batchOpt) mask |= 4;
             final int ovrMask = mask;
@@ -2600,7 +2600,7 @@ public class LauncherBridge{
             File disabled = disabledModsDir(pkg);
             File dst = new File(mods, "pfoptimizer.zip");
             File dis = new File(disabled, "pfoptimizer.zip");
-            // 内置音乐播放器模组始终安装并启用（暂停菜单“音乐”按钮）
+            // 内置音乐播放器模组始终安装并启用（主菜单/暂停菜单“音乐”按钮，游戏内原生弹窗）
             try{
                 mods.mkdirs();
                 File musicDst = new File(mods, "pfmusic.zip");

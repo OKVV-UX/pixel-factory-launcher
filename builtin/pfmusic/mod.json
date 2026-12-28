@@ -1,0 +1,9 @@
+{
+  "name": "pfmusic",
+  "displayName": "像素工厂音乐播放器",
+  "author": "Pixel Factory Launcher",
+  "description": "启动器内置本地音乐播放器：在游戏主菜单“载入游戏”右侧和暂停菜单显示“音乐”按钮，打开与游戏风格一致的原生弹窗播放器；扫描 kf 目录（与启动器共享），支持播放/暂停、切歌、进度、音量、随机与循环。",
+  "version": "1.1",
+  "minGameVersion": "135",
+  "legacyCompatible": true
+}
