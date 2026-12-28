@@ -45,9 +45,12 @@ public class LauncherBridge{
     private void migrateDefaults(){
         try{
             SharedPreferences sp = prefs();
-            if(sp.getInt("defaults_rev", 0) < 2){
-                sp.edit().putBoolean("safe_mode", false).putBoolean("gl_cache", true).putInt("ovr_mask", 7).putInt("defaults_rev", 2).apply();
+            if(sp.getInt("defaults_rev", 0) < 3){
+                if(!sp.contains("gl_cache")) sp.edit().putBoolean("gl_cache", true).apply();
+                if(!sp.contains("batch_opt")) sp.edit().putBoolean("batch_opt", true).apply();
+                sp.edit().putInt("defaults_rev", 3).apply();
             }
+            if(!sp.contains("builtin_opt")) sp.edit().putBoolean("builtin_opt", true).apply();
         }catch(Throwable ignored){}
     }
 
@@ -259,6 +262,28 @@ public class LauncherBridge{
                 toast("已取消选择背景");
             }
             notifyWebResume();
+        }else if(requestCode == 4505){
+            int count = 0;
+            try{
+                if(resultCode == Activity.RESULT_OK && data != null){
+                    if(data.getClipData() != null){
+                        int n = data.getClipData().getItemCount();
+                        for(int i = 0; i < n; i++){
+                            Uri uri = data.getClipData().getItemAt(i).getUri();
+                            if(uri != null && MusicManager.copyUriToKf(act, uri)) count++;
+                        }
+                    }else if(data.getData() != null){
+                        if(MusicManager.copyUriToKf(act, data.getData())) count++;
+                    }
+                }
+            }catch(Throwable ignored){}
+            final int copiedCount = count;
+            web.post(new Runnable(){
+                public void run(){
+                    try{ web.evaluateJavascript("window.__onMusicImported && window.__onMusicImported(" + copiedCount + ")", null); }catch(Throwable ignored){}
+                }
+            });
+            toast(count > 0 ? ("已导入 " + count + " 首到 kf") : "未导入音乐");
         }else if(requestCode == 4404){
             String aid = prefs().getString("pending_avatar_id", "");
             prefs().edit().remove("pending_avatar_id").apply();
@@ -850,7 +875,17 @@ public class LauncherBridge{
             prefs().edit().putString("selected", instId).putBoolean("carrier::" + instId, true).apply();
             filesDir(instId);
             ensurePerfDefaults(instId);
+            applyBuiltinOptimizer(instId);
             prepareCarrierLaunch(instId);
+            final boolean glCache = prefs().getBoolean("gl_cache", true);
+            final boolean batchOpt = prefs().getBoolean("batch_opt", true);
+            final boolean fast = isCarrierFastEnabled(instId);
+            final boolean bigcore = isBigCoreEnabled(instId);
+            final boolean builtinOpt = prefs().getBoolean("builtin_opt", true);
+            int mask = 1; // 始终注入 Renderer/Effect 覆盖层：视觉粒子特效恒定跳过，音效保留
+            if(glCache) mask |= 2;
+            if(batchOpt) mask |= 4;
+            final int ovrMask = mask;
             final String apkPath = f.getAbsolutePath();
             act.runOnUiThread(() -> {
                 try{
@@ -861,12 +896,12 @@ public class LauncherBridge{
                     if(lc != null && !lc.isEmpty()) i.putExtra("activity_class", lc);
                     i.putExtra("target_version", info.optString("gameVersion", ""));
                     i.putExtra("target_pkg", pkg);
-                    i.putExtra("res_scale", prefs().getFloat("res_scale", 1.0f));
                     i.putExtra("aspect_ratio", prefs().getString("aspect_ratio", "16:9"));
-                    i.putExtra("pin_bigcore", isBigCoreEnabled(instId));
-                    i.putExtra("gl_cache", prefs().getBoolean("gl_cache", true));
-                    i.putExtra("safe_mode", prefs().getBoolean("safe_mode", false));
-                    i.putExtra("ovr_mask", prefs().getInt("ovr_mask", 7));
+                    i.putExtra("pin_bigcore", bigcore);
+                    i.putExtra("gl_cache", glCache);
+                    i.putExtra("ovr_mask", ovrMask);
+                    i.putExtra("carrier_fast", fast);
+                    i.putExtra("builtin_opt", builtinOpt);
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     act.startActivity(i);
                 }catch(Throwable t){
@@ -900,19 +935,27 @@ public class LauncherBridge{
         }catch(Throwable ignored){}
     }
 
-    private boolean isBigCoreEnabled(String pkg){
+    private boolean readSettingsBool(String pkg, String key, boolean def){
         try{
             File f = new File(filesDir(pkg), "settings.bin");
-            if(!Fs.exists(f.getAbsolutePath())) return false;
+            if(!Fs.exists(f.getAbsolutePath())) return def;
             LinkedHashMap<String, SettingsBin.Val> map;
             try(InputStream in = Fs.openIn(f.getAbsolutePath())){
                 map = SettingsBin.read(in);
             }
-            SettingsBin.Val v = map.get("rust_bigcore");
-            return v != null && v.value instanceof Boolean && (Boolean)v.value;
+            SettingsBin.Val v = map.get(key);
+            return v != null && v.value instanceof Boolean ? (Boolean)v.value : def;
         }catch(Throwable t){
-            return false;
+            return def;
         }
+    }
+
+    private boolean isBigCoreEnabled(String pkg){
+        return readSettingsBool(pkg, "rust_bigcore", true);
+    }
+
+    private boolean isCarrierFastEnabled(String pkg){
+        return readSettingsBool(pkg, "carrier_fast", false);
     }
 
     private File filesDir(String pkg){
@@ -1329,22 +1372,13 @@ public class LauncherBridge{
             SharedPreferences sp = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             o.put("selected", sp.getString("selected", ""));
             o.put("landscape", sp.getBoolean("landscape", false));
-            o.put("resScale", sp.getFloat("res_scale", 1.0f));
             o.put("aspectRatio", sp.getString("aspect_ratio", "16:9"));
             o.put("glCache", sp.getBoolean("gl_cache", true));
-            try{
-                File failMarker = new File(hostFiles(), "carrier_override_failed.txt");
-                if(failMarker.isFile()){
-                    failMarker.delete();
-                    sp.edit().putBoolean("safe_mode", true).putBoolean("gl_cache", false).apply();
-                    o.put("autoSafeMode", true);
-                }
-            }catch(Throwable ignored){}
-            o.put("safeMode", sp.getBoolean("safe_mode", false));
+            o.put("batchOpt", sp.getBoolean("batch_opt", true));
+            o.put("builtinOpt", sp.getBoolean("builtin_opt", true));
             File bgFile = new File(act.getFilesDir(), "custom_bg.jpg");
             o.put("customBgVer", sp.getInt("custom_bg_ver", 0));
             o.put("hasCustomBg", bgFile.isFile());
-            o.put("ovrMask", sp.getInt("ovr_mask", 7));
             return o.toString();
         }catch(Throwable t){
             return err("ERROR", String.valueOf(t));
@@ -1352,20 +1386,10 @@ public class LauncherBridge{
     }
 
     @JavascriptInterface
-    public String setOvrMask(int mask){
+    public String setBuiltinOpt(boolean on){
         try{
-            if(mask < 0) mask = 0;
-            if(mask > 7) mask = 7;
-            prefs().edit().putInt("ovr_mask", mask).apply();
-            return obj().put("ovrMask", mask).toString();
-        }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
-    }
-
-    @JavascriptInterface
-    public String setSafeMode(boolean on){
-        try{
-            prefs().edit().putBoolean("safe_mode", on).apply();
-            return obj().put("safeMode", on).toString();
+            prefs().edit().putBoolean("builtin_opt", on).apply();
+            return obj().put("builtinOpt", on).toString();
         }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
     }
 
@@ -1378,23 +1402,19 @@ public class LauncherBridge{
     }
 
     @JavascriptInterface
+    public String setBatchOpt(boolean on){
+        try{
+            prefs().edit().putBoolean("batch_opt", on).apply();
+            return obj().put("batchOpt", on).toString();
+        }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
     public String setAspectRatio(String value){
         try{
             String v = "16:9".equals(value) ? "16:9" : "screen";
             prefs().edit().putString("aspect_ratio", v).apply();
             return obj().put("aspectRatio", v).toString();
-        }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
-    }
-
-    @JavascriptInterface
-    public String setResScale(String value){
-        try{
-            float v = 1.0f;
-            try{ v = Float.parseFloat(value); }catch(Throwable ignored){}
-            if(v > 1.0f) v = 1.0f;
-            if(v < 0.35f) v = 0.35f;
-            prefs().edit().putFloat("res_scale", v).apply();
-            return obj().put("resScale", v).toString();
         }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
     }
 
@@ -2329,6 +2349,8 @@ public class LauncherBridge{
             o.put("state", job.state);
             o.put("message", job.message == null ? "" : job.message);
             o.put("progress", job.progress);
+            o.put("bytesDone", job.bytesDone);
+            o.put("bytesTotal", job.bytesTotal);
             if("done".equals(job.state)) o.put("result", job.result == null ? "" : job.result);
             if(job.error != null && !job.error.isEmpty()) o.put("error", job.error);
             return o.toString();
@@ -2418,6 +2440,192 @@ public class LauncherBridge{
         }
     }
 
+    @JavascriptInterface
+    public String startTranslateTexts(final String jsonArray){
+        try{
+            final JSONArray arr = new JSONArray(jsonArray == null ? "[]" : jsonArray);
+            final List<String> srcs = new ArrayList<>();
+            for(int i = 0; i < arr.length(); i++) srcs.add(arr.optString(i, ""));
+            final String id = "job-" + (++jobSeq) + "-" + System.currentTimeMillis();
+            final ModBrowser.Job job = new ModBrowser.Job(id);
+            jobs.put(id, job);
+            pruneJobs();
+            new Thread(new Runnable(){
+                public void run(){
+                    try{
+                        JSONArray out = new JSONArray();
+                        List<String> todo = new ArrayList<>();
+                        List<Integer> todoIdx = new ArrayList<>();
+                        String[] results = new String[srcs.size()];
+                        for(int i = 0; i < srcs.size(); i++){
+                            String src = srcs.get(i);
+                            String cached = trCacheGet(src);
+                            if(cached != null && !cached.isEmpty()){
+                                results[i] = cached;
+                            }else if(src == null || src.trim().isEmpty() || ModBrowser.containsCjk(src) || !src.matches("(?s).*[A-Za-z].*")){
+                                results[i] = src == null ? "" : src;
+                            }else{
+                                todo.add(src);
+                                todoIdx.add(i);
+                            }
+                        }
+                        if(!todo.isEmpty()){
+                            job.message = "正在翻译模组名称...";
+                            List<String> translated = ModBrowser.translateTextBatch(todo, job);
+                            for(int k = 0; k < todo.size(); k++){
+                                String src = todo.get(k);
+                                String t = (translated != null && k < translated.size()) ? translated.get(k) : null;
+                                int idx = todoIdx.get(k);
+                                if(t != null && !t.trim().isEmpty() && !t.equals(src)){
+                                    trCachePut(src, t);
+                                    results[idx] = t;
+                                }else{
+                                    results[idx] = src;
+                                }
+                            }
+                        }
+                        for(int i = 0; i < results.length; i++) out.put(results[i] == null ? "" : results[i]);
+                        job.result = out.toString();
+                        job.message = "翻译完成";
+                        job.progress = 100;
+                        job.state = "done";
+                    }catch(Throwable t){
+                        job.error = jobErr(t);
+                        job.state = "error";
+                    }
+                }
+            }, "mod-translate-batch").start();
+            return obj().put("job", id).toString();
+        }catch(Throwable t){
+            return err("ERROR", String.valueOf(t));
+        }
+    }
+
+    // ---------- launcher built-in music player (same kf directory / MusicManager) ----------
+
+    @JavascriptInterface
+    public String musicKfPath(){
+        try{ return MusicManager.get().getKfPath(act); }catch(Throwable t){ return ""; }
+    }
+
+    @JavascriptInterface
+    public String musicList(){
+        try{ return MusicManager.get().listTracks(act).toString(); }catch(Throwable t){ return "[]"; }
+    }
+
+    @JavascriptInterface
+    public String musicState(){
+        try{ return MusicManager.get().state().toString(); }catch(Throwable t){ return "{\"ok\":false}"; }
+    }
+
+    @JavascriptInterface
+    public String musicSetPlaylist(String json){
+        try{ MusicManager.get().setPlaylist(new JSONArray(json == null ? "[]" : json)); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicPlay(String path){
+        try{ String e = MusicManager.get().play(path); return e == null || e.isEmpty() ? obj().toString() : err("PLAY", e); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicToggle(){
+        try{ MusicManager.get().toggle(); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicNext(){
+        try{ MusicManager.get().next(); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicPrev(){
+        try{ MusicManager.get().prev(); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicSeek(int ms){
+        try{ MusicManager.get().seek(ms); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicVolume(float v){
+        try{ MusicManager.get().setVolume(v); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicShuffle(boolean on){
+        try{ MusicManager.get().setShuffle(on); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicRepeat(int mode){
+        try{ MusicManager.get().setRepeat(mode); return obj().toString(); }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public String musicPickFiles(){
+        try{
+            act.runOnUiThread(() -> {
+                try{
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "audio/mpeg", "audio/flac", "audio/wav", "audio/ogg", "audio/mp4", "audio/aac"});
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    act.startActivityForResult(i, 4505);
+                }catch(Throwable t){
+                    toast("无法打开文件选择器");
+                }
+            });
+            return obj().toString();
+        }catch(Throwable t){ return err("ERROR", String.valueOf(t)); }
+    }
+
+    @JavascriptInterface
+    public void musicOpenFull(){
+        try{
+            act.runOnUiThread(() -> {
+                try{ act.startActivity(new Intent(act, MusicActivity.class)); }catch(Throwable ignored){}
+            });
+        }catch(Throwable ignored){}
+    }
+
+    /** 向实例模组槽位安装/移除启动器内置性能优化模组（全版本通用 JS 模组）。 */
+    private void applyBuiltinOptimizer(String pkg){
+        try{
+            boolean enabled = prefs().getBoolean("builtin_opt", true);
+            File mods = modsDir(pkg);
+            File disabled = disabledModsDir(pkg);
+            File dst = new File(mods, "pfoptimizer.zip");
+            File dis = new File(disabled, "pfoptimizer.zip");
+            // 内置音乐播放器模组始终安装并启用（暂停菜单“音乐”按钮）
+            try{
+                mods.mkdirs();
+                File musicDst = new File(mods, "pfmusic.zip");
+                File musicDis = new File(disabled, "pfmusic.zip");
+                try(InputStream in = act.getAssets().open("builtin/pfmusic.zip"); OutputStream out = Fs.openOut(musicDst.getAbsolutePath())){
+                    Fs.copy(in, out);
+                }
+                try{ if(musicDis.exists()) musicDis.delete(); }catch(Throwable ignored){}
+                writeModEnabledTrue(pkg, "pfmusic");
+            }catch(Throwable ignored){}
+            if(enabled){
+                mods.mkdirs();
+                try(InputStream in = act.getAssets().open("builtin/pfoptimizer.zip"); OutputStream out = Fs.openOut(dst.getAbsolutePath())){
+                    Fs.copy(in, out);
+                }
+                try{ if(dis.exists()) dis.delete(); }catch(Throwable ignored){}
+                writeModEnabledTrue(pkg, "pfoptimizer");
+            }else{
+                try{ if(dst.exists()) dst.delete(); }catch(Throwable ignored){}
+                try{ if(dis.exists()) dis.delete(); }catch(Throwable ignored){}
+            }
+            markCarrierDirty(pkg);
+        }catch(Throwable ignored){}
+    }
+
     private void writeModEnabledTrue(String pkg, String modName){
         if(modName == null || modName.trim().isEmpty()) return;
         try{
@@ -2453,7 +2661,12 @@ public class LauncherBridge{
                         cache.mkdirs();
                         tmp = new File(cache, "modbrowser_" + id + (hasJava ? ".jar" : ".zip"));
                         job.message = "准备下载...";
+                        job.bytesDone = 0;
+                        job.bytesTotal = -1;
+                        job.progress = -1;
                         String mirror = ModBrowser.downloadModFile(repo, hasJava, tmp, job);
+                        job.bytesDone = tmp.length();
+                        job.bytesTotal = tmp.length();
                         ModBrowser.TranslateResult tr = null;
                         if(translate){
                             job.message = "正在检测并汉化...";
@@ -2865,10 +3078,8 @@ public class LauncherBridge{
             sb.append("设备: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
             sb.append("系统: Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
             SharedPreferences rsp = prefs();
-            sb.append("载体设置: safeMode=").append(rsp.getBoolean("safe_mode", false))
-              .append(" ovrMask=").append(rsp.getInt("ovr_mask", 7))
-              .append(" glCache=").append(rsp.getBoolean("gl_cache", true))
-              .append(" resScale=").append(rsp.getFloat("res_scale", 1.0f))
+            sb.append("优化: glCache=").append(rsp.getBoolean("gl_cache", true))
+              .append(" batchOpt=").append(rsp.getBoolean("batch_opt", true))
               .append(" landscape=").append(rsp.getBoolean("landscape", false)).append("\n\n");
             sb.append("== 已导入实例 ==\n");
             JSONObject inst = new JSONObject(listApkInstances());

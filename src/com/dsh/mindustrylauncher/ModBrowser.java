@@ -16,13 +16,15 @@ import java.util.zip.*;
  * - auto Chinese localization (bundles + mod description) during download
  */
 public class ModBrowser{
-    public static final String UA = "Mozilla/5.0 (Linux; Android) MindustryLauncher/9.0";
+    public static final String UA = "Mozilla/5.0 (Linux; Android) MindustryLauncher/10.0";
 
     public static class Job{
         public final String id;
         public volatile String state = "running";
         public volatile String message = "";
         public volatile int progress = -1;
+        public volatile long bytesDone = -1;
+        public volatile long bytesTotal = -1;
         public volatile String result = "";
         public volatile String error = "";
         public Job(String id){ this.id = id; }
@@ -238,12 +240,23 @@ public class ModBrowser{
         }
     }
 
+    public static String fmtSize(long bytes){
+        if(bytes < 0) return "未知";
+        if(bytes < 1024L * 1024L) return Math.max(0, Math.round(bytes / 1024.0)) + " KB";
+        return String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0));
+    }
+
     private static void downloadUrlToFile(String url, File dest, Job job) throws IOException{
         HttpURLConnection c = openConn(url, 10000, 20000);
         try{
             int code = c.getResponseCode();
             if(code < 200 || code >= 300) throw new IOException("HTTP " + code);
-            int total = c.getContentLength();
+            long total = -1;
+            try{ total = c.getContentLengthLong(); }catch(Throwable ignored){ total = c.getContentLength(); }
+            if(job != null){
+                job.bytesDone = 0;
+                job.bytesTotal = total > 0 ? total : -1;
+            }
             dest.getParentFile().mkdirs();
             long written = 0;
             try(InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(dest)){
@@ -258,16 +271,22 @@ public class ModBrowser{
                         long now = System.currentTimeMillis();
                         if(now - lastUpdate > 250){
                             lastUpdate = now;
+                            job.bytesDone = written;
+                            if(job.bytesTotal <= 0 && total > 0) job.bytesTotal = total;
                             if(total > 0){
                                 job.progress = (int)(written * 100 / total);
-                                job.message = "正在下载 " + job.progress + "%（" + (written / 1024) + " KB）";
+                                job.message = "正在下载 " + job.progress + "%（" + fmtSize(written) + " / " + fmtSize(total) + "）";
                             }else{
                                 job.progress = -1;
-                                job.message = "正在下载（" + (written / 1024) + " KB）";
+                                job.message = "正在下载（已下载 " + fmtSize(written) + "）";
                             }
                         }
                     }
                 }
+            }
+            if(job != null){
+                job.bytesDone = written;
+                if(job.bytesTotal <= 0) job.bytesTotal = written;
             }
             if(written <= 0) throw new IOException("下载内容为空");
         }finally{
@@ -304,6 +323,8 @@ public class ModBrowser{
                 if(job != null){
                     job.message = "正在下载（" + mirrorName(u) + "）...";
                     job.progress = -1;
+                    job.bytesDone = 0;
+                    job.bytesTotal = -1;
                 }
                 downloadUrlToFile(u, dest, job);
                 if(!isZipFile(dest)){
@@ -545,6 +566,14 @@ public class ModBrowser{
         return out.toString();
     }
 
+
+    /** Batch translate short strings (mod names/descriptions); result list same size (null = keep original). */
+    public static List<String> translateTextBatch(List<String> values, Job job){
+        if(values == null) return new ArrayList<>();
+        List<String> clean = new ArrayList<>(values.size());
+        for(String v : values) clean.add(v == null ? "" : v);
+        return translateBatchValues(clean, job);
+    }
 
     /** Translate list of strings line-by-line; returns list with same size (null = keep original). */
     private static List<String> translateBatchValues(List<String> values, Job job){
@@ -807,24 +836,50 @@ public class ModBrowser{
             Enumeration<? extends ZipEntry> en = zf.entries();
             while(en.hasMoreElements()) entries.add(en.nextElement());
 
+            // 支持两种模组结构：bundles/ 在根目录，或 GitHub archive zip 常见的一层根目录（例如 ExoGenesis-main/bundles/）
+            String bundlePrefix = null; // 包含末尾斜杠，例如 "ExoGenesis-main/"
             String sourceBundle = null;
             String fallbackBundle = null;
             for(ZipEntry e : entries){
                 if(e.isDirectory()) continue;
                 String n = e.getName();
                 String lower = n.toLowerCase(Locale.ROOT);
-                if(!lower.startsWith("bundles/")) continue;
-                if(!(lower.endsWith(".properties") || lower.endsWith(".hjson"))) continue;
+                String candPrefix = null;
+                if(lower.startsWith("bundles/")){
+                    candPrefix = "";
+                }else{
+                    int bi = lower.indexOf("/bundles/");
+                    if(bi >= 0) candPrefix = n.substring(0, bi + 1);
+                }
+                if(candPrefix == null) continue;
+                String rel = lower.substring(candPrefix.length());
+                if(!(rel.endsWith(".properties") || rel.endsWith(".hjson"))) continue;
                 res.foundBundleDir = true;
+                // 优先选择层级最浅的 bundles 目录
+                if(bundlePrefix == null || candPrefix.length() < bundlePrefix.length()) bundlePrefix = candPrefix;
                 String base = lower.substring(lower.lastIndexOf('/') + 1);
                 boolean zh = base.contains("zh_cn") || base.contains("zh_tw") || base.contains("zh_hk") || base.startsWith("bundle_zh") || base.contains("_zh.") || base.contains("_zh_");
                 if(zh && e.getSize() != 0){
                     res.bundleHadChinese = true;
                 }
                 if(base.equals("bundle.properties")){
-                    sourceBundle = n;
-                }else if(!zh && lower.endsWith(".properties") && fallbackBundle == null){
+                    if(sourceBundle == null || candPrefix.length() < bundlePrefix.length()) sourceBundle = n;
+                }else if(!zh && rel.endsWith(".properties") && fallbackBundle == null){
                     fallbackBundle = n;
+                }
+            }
+            // 若同时存在根目录与其他目录的 bundles，确保 sourceBundle 必须位于选中的 bundlePrefix 下
+            if(bundlePrefix != null && sourceBundle != null){
+                String sl = sourceBundle.toLowerCase(Locale.ROOT);
+                if(!sl.startsWith((bundlePrefix + "bundles/").toLowerCase(Locale.ROOT))){
+                    sourceBundle = null;
+                    for(ZipEntry e : entries){
+                        if(e.isDirectory()) continue;
+                        String n = e.getName(); String lower = n.toLowerCase(Locale.ROOT);
+                        if(lower.equals((bundlePrefix + "bundles/bundle.properties").toLowerCase(Locale.ROOT))){
+                            sourceBundle = n; break;
+                        }
+                    }
                 }
             }
             if(sourceBundle == null) sourceBundle = fallbackBundle;
@@ -844,18 +899,30 @@ public class ModBrowser{
                 }
             }
 
-            for(String metaName : new String[]{"mod.json", "mod.hjson", "plugin.json"}){
-                ZipEntry me = findEntry(zf, metaName);
-                if(me == null) continue;
+            // 元数据可以在根目录或一层根文件夹内（GitHub archive zip）
+            List<ZipEntry> metaEntries = new ArrayList<>();
+            int bestDepth = Integer.MAX_VALUE;
+            for(ZipEntry e : entries){
+                if(e.isDirectory()) continue;
+                String n = e.getName();
+                String lower = n.toLowerCase(Locale.ROOT);
+                String base = lower.substring(lower.lastIndexOf('/') + 1);
+                if(!(base.equals("mod.json") || base.equals("mod.hjson") || base.equals("plugin.json"))) continue;
+                int depth = lower.length() - lower.replace("/", "").length();
+                if(depth > 1) continue; // 仅根目录或一层文件夹
+                if(depth < bestDepth){ bestDepth = depth; metaEntries.clear(); }
+                if(depth == bestDepth) metaEntries.add(e);
+            }
+            for(ZipEntry me : metaEntries){
                 try{
                     String text = readZipEntryText(zf, me);
-                    String updated = translateMetaDescription(text, res, job, metaName.toLowerCase(Locale.ROOT).endsWith(".json"));
+                    String updated = translateMetaDescription(text, res, job, me.getName().toLowerCase(Locale.ROOT).endsWith(".json"));
                     if(updated != null && !updated.equals(text)){
                         modified.put(me.getName(), updated.getBytes(StandardCharsets.UTF_8));
                         res.translatedMetaCount++;
                     }
                 }catch(Throwable t){
-                    res.warnings.add(metaName + " 失败: " + msg(t));
+                    res.warnings.add(me.getName() + " 失败: " + msg(t));
                 }
             }
 
@@ -882,8 +949,9 @@ public class ModBrowser{
                     }
                     zos.closeEntry();
                 }
-                if(zhBundleBytes != null && !written.contains("bundles/bundle_zh_CN.properties")){
-                    ZipEntry ne = new ZipEntry("bundles/bundle_zh_CN.properties");
+                String zhBundlePath = (bundlePrefix == null ? "" : bundlePrefix) + "bundles/bundle_zh_CN.properties";
+                if(zhBundleBytes != null && !written.contains(zhBundlePath)){
+                    ZipEntry ne = new ZipEntry(zhBundlePath);
                     zos.putNextEntry(ne);
                     zos.write(zhBundleBytes);
                     zos.closeEntry();

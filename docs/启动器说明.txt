@@ -589,3 +589,66 @@
 - 模组浏览卡片简介默认折叠，点按卡片展开；已安装/来源/浏览模组展开英文简介时，若自动汉化开启则调用翻译接口翻译成中文并缓存（关闭开关则保持原文）。
 - “文/英”开关以及下载源、下载自动汉化的说明文字从模组下载页移入“设置 → 自动汉化 / 英文简介翻译（文/英）”。
 - 启动器版本 9.0（versionCode 87）。
+
+【9.1 · 精简设置/下载进度/模组名称与大小】
+- 删除设置页的性能与排查相关项及其功能：极致性能渲染、双大核模式、载体安全模式、覆盖层精细开关（Renderer/AndroidGL20/SpriteBatch）、GLES 状态缓存、渲染分辨率缩放；载体改为始终按原版方式加载 APK（不注入覆盖层、不做分辨率缩放和双大核绑定），旧配置不再生效。
+- 模组下载时右上角新增固定提示框，实时显示“总大小 X / 已下载 Y”（KB/MB 后缀）和进度条，列表向下滑动时仍可见；已知大小时显示总大小，完成后显示最终大小。
+- 自动汉化开启时，模组名称显示为“英文名（中文名）”（批量翻译并缓存）；关闭后显示原文。
+- 模组卡片显示文件大小（已安装/来源/已下载），浏览器已安装项也显示大小。
+- 诊断报告不再输出已删除的载体设置项。
+- 启动器版本 9.1（versionCode 88）；本次为小版本，PC 版与 GitHub 仍为 9.0。
+
+【9.2 · 恢复四项性能优化并修复 GLES 缓存】
+- 重新加入并默认开启：极致性能渲染（Renderer 跳过阴影/光照/黑暗/Bloom）、双大核绑定、SpriteBatch 排序优化、GLES 状态缓存；设置页提供四项独立开关（重启游戏生效）。渲染分辨率缩放与安全模式不再恢复。
+- 检查修复：GLES 状态缓存与 AndroidGL20 覆盖层返回值极性原先相反（缓存命中返回 true 时覆盖层才执行真实 GL 调用，未命中返回 false 时反而跳过），导致状态缓存实际不可用；已修正 GLCache 统一约定“true=执行真实 GL 调用，false=命中缓存跳过”，并加入单元测试验证。
+- 核对四个游戏版本（135.2 / 146 / 153 / 160.7）覆盖包：Renderer / AndroidGL20 / SpriteBatch 的类、字段与方法均与目标游戏 dex 匹配，无缺失引用；大核原生库 arm64 符号与 CPU 大核检测正常。
+- 保留 9.1 的模组下载右上角进度提示框、模组名称翻译（英文名（中文名））与模组大小显示。
+- 启动器版本 9.2（versionCode 89）；小版本，PC 版与 GitHub 保持 9.0。
+
+【9.3 · 高负载渲染优化】
+- 增强“极致性能渲染”：在跳过阴影/光照/黑暗/Bloom 的基础上，额外关闭粒子特效创建（Renderer.enableEffects）、护盾/建造光束全屏 FBO、光照收集（drawLight）与天气渲染（drawWeather）；建筑、单位、子弹本体和界面正常显示。对建筑/单位密集战斗和物品高速进入核心时的特效/光照开销有明显削减。
+- 双大核绑定增强：GLThread / RenderThread 提升为 URGENT_DISPLAY，main 提升为 DISPLAY，设置失败时自动回退到 DISPLAY；继续绑定最高频大核簇。
+- 重新汇编了 135 / 146 / 153 / 160 四个版本的 Renderer 覆盖包，核对类/字段/方法与对应游戏 dex 一致；HotOpt 开关逻辑单元测试通过。
+- 提示：图三中出现大量“22K”等文字时，这类建筑物品/配给显示通常来自 MI2 Utilities 模组的 distribution reveal / BuildingInventory 功能，属于模组每帧绘制大量文字与连线；可在模组功能里关闭该显示以进一步缓解卡顿。
+- 启动器版本 9.3（versionCode 90）；小版本，PC 版与 GitHub 保持 9.0。
+
+【9.4 · 内置性能优化模组】
+- 新增内置 JS 模组“像素工厂性能优化”（设置页“性能优化”内可开关，默认开启），启动时自动安装到当前实例模组槽位并启用，全版本通用（135 / 146 / 153 / 160）。
+- 模组功能：低帧率（<38 FPS 持续 2.5s）自动开启动态降级，关闭粒子特效创建、光照收集、护盾/建造光束 FBO、天气渲染（高帧率恢复后自动关闭降级）；限制过量 EffectState 粒子数量（普通 320 / 低帧率 140）；检测 MI2 Utilities 建筑库存/物品数量标签，同时显示标签超过约 28 个或进入低帧率时关闭其库存显示，缓解图三 22K 标签类卡顿。
+- 关闭设置页内置优化模组开关后，下次启动游戏会删除实例中的 pfoptimizer.zip；重新开启则自动安装并写入启用状态。
+- 离线验证：APK 编译/签名通过，内置模组 zip 包含 mod.json 与 scripts/main.js，JS 语法检查通过，HotOpt 动态降级单元测试通过，跨版本 API（Time.delta、Trigger.update、State.isGame/isPaused、Groups）核对存在。
+- 启动器版本 9.4（versionCode 91）；小版本，PC 版与 GitHub 保持 9.0。
+- 9.4 修订（versionCode 92）：内置优化模组 mod.json 增加 legacyCompatible=true，修复 160.7 游戏内显示“模组不兼容”的问题；135/146/153 同样可加载。
+【9.5 · 修复优化导致音效消失】
+- 修复 9.3/9.4 优化开启后音效消失的问题：此前强制关闭 Renderer.enableEffects 会连带阻止 SoundEffect 创建，导致游戏音效被静音；现在保留特效创建与音效播放，仅通过 EffectState.draw 钩子跳过粒子/特效画面绘制（极致性能渲染或低帧率动态降级时生效），画面精简与音效互不影响。
+- 内置优化模组开启时也会注入 Renderer/EffectState 覆盖层，使动态降级生效（即使关闭极致性能渲染）。
+- 重新汇编 135 / 146 / 153 / 160 覆盖包（Renderer + EffectState），核对 EffectState 类/字段/方法一致；HotOpt 音频/视觉开关单元测试通过。
+- 启动器版本 9.5（versionCode 93）；小版本，PC 版与 GitHub 保持 9.0。
+【9.6 · 修复内置优化模组未关闭库存标签】
+- 修复内置性能优化模组无法关闭 MI2 Utilities 建筑库存标签的问题：此前通过 Packages 直接访问其他模组类可能受模组类加载器隔离影响；新增 UI 树扫描兜底，直接遍历 Vars.ui.hudGroup，隐藏 mi2u.ui.BuildingInventory 控件，并通过该控件的类加载器反射关闭 RendererExt.drevealInventory / 低帧率时关闭 enDistributionReveal。
+- 模组版本更新到 1.1；保留 9.5 的音效修复（仅跳过 EffectState 画面绘制，不关闭特效创建/音效）。
+- 启动器版本 9.6（versionCode 94）；小版本，PC 版与 GitHub 保持 9.0。
+【9.7 · 内置优化模组兼容类加载器隔离】
+- 修复内置优化模组找不到 MI2 Utilities 类的问题：新增通过 Vars.mods 列表逐个模组类加载器查找 mi2u.graphics.RendererExt / mi2u.ui.BuildingInventory；同时保留 UI 网格扫描兜底，关闭配给库存标签并隐藏 BuildingInventory 控件。
+- 模组版本 1.2；启动器版本 9.7（versionCode 95）；小版本，PC 版与 GitHub 保持 9.0。
+【9.8 · 修复内置优化模组首次启动不同步与 MI2U 标签】
+- 修复内置优化模组首次启动未生效：将安装内置模组提前到 prepareCarrierLaunch 之前，确保新 zip 与 settings.bin 同步到载体宿主目录后再启动游戏。
+- 修复 MI2 Utilities 每帧重置 drevealInventory 的问题：现在通过 MI2UVars.mi2ui.settings.putBool("drevealInventory", false) 修改模组自身设置（低帧率时同时关闭 enDistributionReveal/drevealBridge/drevealJunction），并保留 UI 扫描隐藏 BuildingInventory 控件兜底。
+- 模组版本 1.3；启动器版本 9.8（versionCode 96）；小版本，PC 版与 GitHub 保持 9.0。
+【9.9 · 从源头阻止粒子特效创建】
+- 修复物品高速进核心时粒子特效过多仍卡顿的问题：此前只在 EffectState.draw 跳过绘制，特效实体仍会大量创建/更新；现在在 Effect 创建层（146/153/160 的 Effect.add、135 的 Effect.inst）直接拦截视觉特效创建，极致性能渲染或动态低帧率时完全不生成粒子/特效实体（音效在 SoundEffect 中先播放，不受影响）。
+- 覆盖包 Renderer 同时包含 Renderer + EffectState + Effect；核对四个版本类/字段/方法一致。
+- 启动器版本 9.9（versionCode 97）；小版本，PC 版与 GitHub 保持 9.0。
+- 9.9 修订（versionCode 98）：修复覆盖包缓存导致旧版本 zip 一直复用的问题（现在每次启动强制从 APK assets 覆盖提取并记录覆盖失败日志）；增加 Host 侧兜底：内置优化开启时每 0.5s 扫描 HUD 隐藏 MI2U BuildingInventory 标签并尝试关闭其设置，同时限制粒子特效每秒创建数量（300/秒，极致性能或动态降级时完全禁止视觉特效创建，音效保留）。
+- 9.9 修订（versionCode 99）：提升版本号以便直接覆盖安装（无需卸载旧版，保留实例/存档/模组数据）；签名与旧版一致。
+- 9.9 修订（versionCode 100）：粒子特效改为完全跳过（不再 300/秒限流）：内置优化模组或极致性能渲染/动态降级开启时，视觉粒子/特效创建与绘制全部跳过，音效保留；另修复下载模组带一层根目录（如 ExoGenesis-main/bundles/）时 bundles 语言包与 mod.json 简介未被翻译的问题，现支持嵌套 bundles 与嵌套 mod.json/mod.hjson/plugin.json。
+- 9.9 修订（versionCode 101）：视觉粒子/特效改为无条件完全跳过（所有版本、所有设置下不创建不绘制），音效强制保留且不受游戏内“建筑特效”开关影响；始终注入 Renderer/Effect 覆盖层。
+【9.9 修订 · 内置音乐播放器（versionCode 102）】
+- 新增内置音乐播放器模组 pfmusic（全版本通用）：在游戏暂停菜单添加“音乐”按钮，点击打开原生播放器界面。
+- 本地音乐目录：/storage/emulated/0/Android/data/com.dsh.mindustrylauncher/files/kf；界面内“导入音乐”可多选系统音频文件并复制到该目录。
+- 播放器功能：播放/暂停、上一首/下一首、进度拖动、时间显示、音量、搜索、播放列表、随机播放、顺序/列表循环/单曲循环；退出界面后音乐继续播放。
+- 不包含 QQ 音乐/网易云音乐登录或在线曲库。
+【10.0 · 启动器内置音乐播放器与大版本发布】
+- 启动器新增“音乐”页签（与游戏内暂停菜单“音乐”共用同一播放内核与 kf 目录）：支持扫描 kf 目录、导入本地音乐（多选复制到 kf）、播放/暂停、上一首/下一首、进度拖动、时长、音量、搜索、列表、随机/顺序/列表循环/单曲循环；切换页签后继续播放；可设置启动器启动时自动播放 kf 背景音乐。
+- 音乐识别目录：/storage/emulated/0/Android/data/com.dsh.mindustrylauncher/files/kf（启动器外部文件目录/kf）。
+- 启动器版本 10.0（versionCode 103）。

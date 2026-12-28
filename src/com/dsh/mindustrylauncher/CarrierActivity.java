@@ -31,11 +31,10 @@ import java.util.Map;
 
 /** 载体入口：在 :game 进程里把导入的 Mindustry APK 的 dex / assets / 原生库注入宿主后启动游戏 Activity。 */
 public class CarrierActivity extends Activity{
-    private float resScale = 1f;
     private boolean pinBigcore = false;
     private boolean glCacheEnabled = true;
-    private boolean safeMode = false;
-    private int overrideMask = 7;
+    private boolean carrierFast = false;
+    private int overrideMask = 0;
     private String targetClass = "mindustry.android.AndroidLauncher";
     private String targetPkg = "";
     private String targetVersion = "";
@@ -59,16 +58,15 @@ public class CarrierActivity extends Activity{
     protected void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
         try{ setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE); }catch(Throwable ignored){}
-        try{ resScale = getIntent().getFloatExtra("res_scale", 1f); }catch(Throwable ignored){}
         try{ pinBigcore = getIntent().getBooleanExtra("pin_bigcore", false); }catch(Throwable ignored){}
         try{ glCacheEnabled = getIntent().getBooleanExtra("gl_cache", true); }catch(Throwable ignored){}
-        try{ safeMode = getIntent().getBooleanExtra("safe_mode", false); }catch(Throwable ignored){}
-        try{ overrideMask = getIntent().getIntExtra("ovr_mask", 7); }catch(Throwable ignored){}
+        try{ overrideMask = getIntent().getIntExtra("ovr_mask", 0); }catch(Throwable ignored){}
+        try{ carrierFast = getIntent().getBooleanExtra("carrier_fast", false); }catch(Throwable ignored){}
+        boolean builtinOpt = true;
+        try{ builtinOpt = getIntent().getBooleanExtra("builtin_opt", true); }catch(Throwable ignored){}
         try{ String ar = getIntent().getStringExtra("aspect_ratio"); if(ar != null) aspectRatio = ar; }catch(Throwable ignored){}
         if(overrideMask < 0) overrideMask = 0;
         if(overrideMask > 7) overrideMask = 7;
-        if(resScale > 1f) resScale = 1f;
-        if(resScale < 0.35f) resScale = 0.35f;
         TextView tv = new TextView(this);
         tv.setText("正在通过载体加载安装包...");
         tv.setTextColor(Color.WHITE);
@@ -85,7 +83,9 @@ public class CarrierActivity extends Activity{
             if(targetVersion == null) targetVersion = "";
             targetPkg = getIntent().getStringExtra("target_pkg");
             if(targetPkg == null) targetPkg = "";
-            appendEvent("carrier.inject pkg=" + targetPkg + " ver=" + targetVersion + " safe=" + safeMode + " mask=" + overrideMask + " glcache=" + glCacheEnabled);
+            appendEvent("carrier.inject pkg=" + targetPkg + " ver=" + targetVersion + " mask=" + overrideMask + " glcache=" + glCacheEnabled + " bigcore=" + pinBigcore + " fast=" + carrierFast);
+            HotOpt.setCarrierFast(carrierFast);
+            HotOpt.setBuiltinOpt(builtinOpt);
             injectDex(apk, targetVersion, targetPkg);
             loadNatives(apk);
             mountAssets(apk);
@@ -93,8 +93,8 @@ public class CarrierActivity extends Activity{
             if(cls == null || cls.isEmpty()) cls = "mindustry.android.AndroidLauncher";
             targetClass = cls;
             GLCache.setEnabled(glCacheEnabled);
-            setupGlCacheLifecycle();
-            setupRenderScale();
+            setupCarrierLifecycle();
+            setupDisplayLayout();
             installCrashHandler();
             gameLockLandscape = readGameLandscapeSetting();
             portraitLocked = isSystemPortraitLocked();
@@ -155,8 +155,14 @@ public class CarrierActivity extends Activity{
                                 try{
                                     int tid = Integer.parseInt(tf.getName());
                                     nativePinTid(tid);
-                                    android.os.Process.setThreadPriority(tid,
-                                        comm.equals("main") ? android.os.Process.THREAD_PRIORITY_FOREGROUND : android.os.Process.THREAD_PRIORITY_DISPLAY);
+                                    int prio = (comm.equals("GLThread") || comm.equals("RenderThread"))
+                                        ? android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY
+                                        : android.os.Process.THREAD_PRIORITY_DISPLAY;
+                                    try{
+                                        android.os.Process.setThreadPriority(tid, prio);
+                                    }catch(Throwable ignored){
+                                        try{ android.os.Process.setThreadPriority(tid, android.os.Process.THREAD_PRIORITY_DISPLAY); }catch(Throwable ignored2){}
+                                    }
                                 }catch(Throwable ignored){}
                             }
                         }
@@ -169,9 +175,8 @@ public class CarrierActivity extends Activity{
         }, "CarrierBigCore");
         t.setDaemon(true);
         t.start();
+        appendEvent("bigcore.start mask_count=" + bigCoreCount);
     }
-
-
 
     private void installCrashHandler(){
         try{
@@ -196,7 +201,7 @@ public class CarrierActivity extends Activity{
         try{
             StringBuilder sb = new StringBuilder();
             sb.append(title).append("\n");
-            sb.append("carrier=9.0\n");
+            sb.append("carrier=10.0\n");
             sb.append("target=").append(targetPkg).append(" version=").append(targetVersion)
               .append(" override=").append(activeOverride).append("\n");
             sb.append("device=").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
@@ -216,17 +221,12 @@ public class CarrierActivity extends Activity{
                 try(OutputStream os = new FileOutputStream(new File(dir, "carrier_error.txt"))){
                     os.write(sb.toString().getBytes("UTF-8"));
                 }
-                if(activeOverride != null && !activeOverride.isEmpty() && !"none".equals(activeOverride)){
-                    try(OutputStream os = new FileOutputStream(new File(dir, "carrier_override_failed.txt"))){
-                        os.write(activeOverride.getBytes("UTF-8"));
-                    }
-                }
             }
             Log.e("Carrier", sb.toString());
         }catch(Throwable ignored){}
     }
 
-    private void setupGlCacheLifecycle(){
+    private void setupCarrierLifecycle(){
         try{
             getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
                 private boolean isTarget(Activity a){
@@ -347,7 +347,7 @@ public class CarrierActivity extends Activity{
         currentTargetActivity = null;
     }
 
-    private void setupRenderScale(){
+    private void setupDisplayLayout(){
         try{
             getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks(){
                 @Override public void onActivityCreated(Activity a, Bundle b){}
@@ -357,10 +357,10 @@ public class CarrierActivity extends Activity{
                     String n = a.getClass().getName();
                     if(targetClass != null && !targetClass.equals(n)) return;
                     Handler h = new Handler(Looper.getMainLooper());
-                    h.postDelayed(() -> applyRenderScale(a), 300);
-                    h.postDelayed(() -> applyRenderScale(a), 800);
-                    h.postDelayed(() -> applyRenderScale(a), 1600);
-                    h.postDelayed(() -> applyRenderScale(a), 3000);
+                    h.postDelayed(() -> applyDisplayLayout(a), 300);
+                    h.postDelayed(() -> applyDisplayLayout(a), 800);
+                    h.postDelayed(() -> applyDisplayLayout(a), 1600);
+                    h.postDelayed(() -> applyDisplayLayout(a), 3000);
                 }
                 @Override public void onActivityPaused(Activity a){}
                 @Override public void onActivityStopped(Activity a){}
@@ -370,7 +370,7 @@ public class CarrierActivity extends Activity{
         }catch(Throwable ignored){}
     }
 
-    private void applyRenderScale(Activity a){
+    private void applyDisplayLayout(Activity a){
         try{
             if(a.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE){
                 enforceLandscape(a);
@@ -379,13 +379,7 @@ public class CarrierActivity extends Activity{
             View root = a.getWindow().getDecorView();
             GLSurfaceView gl = findGlSurface(root);
             if(gl == null) return;
-            boolean aspectChanged = applyAspectLayout(a, gl);
-            if(aspectChanged){
-                gl.postDelayed(() -> applyRenderScaleOnly(a, gl), 120);
-                gl.postDelayed(() -> applyRenderScaleOnly(a, gl), 650);
-                return;
-            }
-            applyRenderScaleOnly(a, gl);
+            applyAspectLayout(a, gl);
         }catch(Throwable ignored){}
     }
 
@@ -451,22 +445,6 @@ public class CarrierActivity extends Activity{
         }
     }
 
-    private void applyRenderScaleOnly(Activity a, GLSurfaceView gl){
-        try{
-            if(resScale >= 0.999f) return;
-            int w = gl.getWidth();
-            int h = gl.getHeight();
-            if(w <= 0 || h <= 0) return;
-            int sw = Math.max(1, Math.round(w * resScale));
-            int sh = Math.max(1, Math.round(h * resScale));
-            if(sw == appliedW && sh == appliedH) return;
-            gl.getHolder().setFixedSize(sw, sh);
-            appliedW = sw;
-            appliedH = sh;
-            Log.i("Carrier", "render scale " + resScale + " -> " + sw + "x" + sh + " (view " + w + "x" + h + ")");
-        }catch(Throwable ignored){}
-    }
-
     private static GLSurfaceView findGlSurface(View v){
         if(v == null) return null;
         if(v instanceof GLSurfaceView) return (GLSurfaceView)v;
@@ -501,9 +479,9 @@ public class CarrierActivity extends Activity{
     }
 
     private File extractAsset(String asset, File dst) throws Exception{
-        if(dst.exists() && dst.length() > 0) return dst;
         File parent = dst.getParentFile();
         if(parent != null) parent.mkdirs();
+        // 每次启动都从 APK assets 重新覆盖，避免旧版本缓存的覆盖包继续生效
         try(InputStream in = getAssets().open(asset); OutputStream out = new FileOutputStream(dst)){
             byte[] buf = new byte[64 * 1024];
             int r;
@@ -523,19 +501,19 @@ public class CarrierActivity extends Activity{
         try{
             String ovTag = null;
             boolean officialPkg = targetPkg != null && (targetPkg.equals("io.anuke.mindustry") || targetPkg.equals("io.anuke.mindustry.opt135"));
-            if(!safeMode && officialPkg && targetVersion != null){
+            if(officialPkg && targetVersion != null){
                 if(targetVersion.equals("135.2")) ovTag = "135";
                 else if(targetVersion.equals("146")) ovTag = "146";
                 else if(targetVersion.equals("153")) ovTag = "153";
                 else if(targetVersion.equals("160.7")) ovTag = "160";
             }
-            if(ovTag != null){
+            if(ovTag != null && overrideMask != 0){
                 String[] parts = {"renderer", "gl20", "batch"};
                 StringBuilder active = new StringBuilder();
                 for(int pi = 0; pi < parts.length; pi++){
                     if((overrideMask & (1 << pi)) == 0) continue;
+                    String nm = "override_" + ovTag + "_" + parts[pi];
                     try{
-                        String nm = "override_" + ovTag + "_" + parts[pi];
                         File ov = extractAsset("carrier/" + nm + ".zip", new File(getCodeCacheDir(), nm + ".zip"));
                         Object[] els = dexElements(ov, host, opt, nm);
                         if(els != null && els.length > 0){
@@ -543,7 +521,9 @@ public class CarrierActivity extends Activity{
                             if(active.length() > 0) active.append('+');
                             active.append(parts[pi]);
                         }
-                    }catch(Throwable ignored){}
+                    }catch(Throwable t){
+                        appendEvent("carrier.override.fail " + nm + " " + t);
+                    }
                 }
                 activeOverride = active.length() == 0 ? "none" : (ovTag + ":" + active);
             }
@@ -555,6 +535,7 @@ public class CarrierActivity extends Activity{
         if(overrideElements != null) System.arraycopy(overrideElements, 0, merged, oldElements.length, overrideElements.length);
         System.arraycopy(newElements, 0, merged, oldElements.length + extra, newElements.length);
         hostElementsField.set(hostPathList, merged);
+        appendEvent("carrier.override " + activeOverride);
     }
 
     private static Object[] concatElements(Object[] a, Object[] b){
@@ -642,8 +623,8 @@ public class CarrierActivity extends Activity{
                 if(!dir.exists()) dir.mkdirs();
                 File log = new File(dir, "carrier_perf.log");
                 String hdr = String.format(java.util.Locale.US,
-                    "# carrier=9.0 pkg=%s version=%s override=%s glcache=%b safeMode=%b resScale=%.2f bigcore=%b bigcores=%d\n",
-                    targetPkg, targetVersion, activeOverride, glCacheEnabled, safeMode, resScale, pinBigcore, bigCoreCount);
+                    "# carrier=10.0 pkg=%s version=%s override=%s glcache=%b bigcore=%b bigcores=%d\n",
+                    targetPkg, targetVersion, activeOverride, glCacheEnabled, pinBigcore, bigCoreCount);
                 try(FileOutputStream fos = new FileOutputStream(log, true)){
                     fos.write(hdr.getBytes("UTF-8"));
                 }
@@ -700,9 +681,6 @@ public class CarrierActivity extends Activity{
                     sb.append(lines);
                     try{
                         sb.append("  render: ").append(FrameStats.snapshot()).append('\n');
-                    }catch(Throwable ignored){}
-                    try{
-                        sb.append("  glcache: ").append(GLCache.stats()).append('\n');
                     }catch(Throwable ignored){}
                     try{
                         String[] gpuPaths = {

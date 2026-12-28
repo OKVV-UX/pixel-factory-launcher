@@ -76,6 +76,14 @@ img.inst-pick-avatar{object-fit:cover;padding:0;background:#0a0e14}
 .lang-toggle.active{background:var(--accent);color:#000000;border-color:var(--accent)}
 .browser-search{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--border);color:#ffffff;border-radius:8px;padding:9px 10px;font-size:13px;outline:none}
 .browser-select{background:var(--panel2);border:1px solid var(--border);color:#ffffff;border-radius:8px;padding:8px 10px;font-size:12.5px;outline:none;max-width:220px}
+.dl-float{display:none;position:fixed;top:12px;right:12px;z-index:180;width:240px;box-sizing:border-box;background:rgba(18,24,34,.96);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;padding:9px 11px;box-shadow:0 6px 22px rgba(0,0,0,.5);color:#ffffff;font-size:12px;line-height:1.45}
+.dl-float.show{display:block}
+.dl-float .dl-title{font-weight:700;font-size:12.5px;margin-bottom:2px;color:#ffffff}
+.dl-float .dl-name{color:#d7dee8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-float .dl-size{color:#ffd166;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.dl-float .dl-sub{color:#c8d0dc;margin-top:1px;word-break:break-all}
+.dl-float .dl-bar{height:4px;background:#263142;border-radius:4px;overflow:hidden;margin-top:6px}
+.dl-float .dl-bar>i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
 .browser-icon{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;border-radius:11px}
 .mod-desc{font-size:12.5px;line-height:1.55;color:#ffffff;margin-top:6px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
 .mod-extra{margin-top:6px;line-height:1.65}
@@ -142,6 +150,28 @@ html[data-tab="instances"]{overflow-y:hidden}
   .view{position:static;overflow:visible;padding:0}
   body[data-tab="instances"] .ls-dock{display:flex;position:fixed;right:18px;bottom:16px;z-index:40;align-items:stretch;gap:10px}
   .fs{left:148px;right:18px;bottom:86px}
+
+  /* music tab */
+  .music-wrap{display:flex;gap:12px;align-items:stretch;min-height:360px}
+  .music-left{flex:1.1;min-width:0;display:flex;flex-direction:column}
+  .music-right{flex:0.9;min-width:0;display:flex;flex-direction:column;max-height:520px}
+  .music-cover{height:150px;margin:8px 0;border-radius:12px;background:linear-gradient(135deg,#1d2c46,#2a203a 55%,#1a2a3d);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:46px;color:var(--accent)}
+  .music-title{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .music-sub{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .music-prog{display:flex;align-items:center;gap:8px;font-size:12px;color:#c7d2e0;font-variant-numeric:tabular-nums}
+  .music-prog input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:22px}
+  .music-ctrl{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px}
+  .music-ctrl .btn{min-width:44px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px}
+  .music-ctrl .play{min-width:58px;background:var(--accent);color:#000;border-color:var(--accent)}
+  .music-ctrl .on{background:#5b4a17;border-color:var(--accent);color:var(--accent)}
+  .music-vol{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#c7d2e0}
+  .music-vol input[type=range]{flex:1;accent-color:var(--accent);height:20px}
+  .music-search{width:100%;box-sizing:border-box;background:var(--panel2);border:1px solid var(--border);color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;outline:none;margin-bottom:6px}
+  .music-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .music-item{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:8px;border:1px solid transparent;cursor:pointer;font-size:13px;margin-bottom:4px;background:var(--panel2)}
+  .music-item.active{background:#243247;border-color:var(--accent)}
+  .music-item .idx{width:22px;color:var(--muted);font-size:11px;text-align:right;flex:0 0 auto}
+  .music-item .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -153,6 +183,7 @@ html[data-tab="instances"]{overflow-y:hidden}
     <div class="tab" data-tab="graphics">图形</div>
     <div class="tab" data-tab="diag">诊断</div>
     <div class="tab" data-tab="settings">设置</div>
+    <div class="tab" data-tab="music">音乐</div>
   </div>
 </div>
 
@@ -161,6 +192,7 @@ html[data-tab="instances"]{overflow-y:hidden}
 <div id="view-graphics" class="view" style="display:none"></div>
 <div id="view-diag" class="view" style="display:none"></div>
 <div id="view-settings" class="view" style="display:none"></div>
+<div id="view-music" class="view" style="display:none"></div>
 <div class="ls-dock" id="lsDock">
   <div class="ls-current" onclick="openInstancePicker()">
     <label>当前实例</label>
@@ -182,6 +214,7 @@ html[data-tab="instances"]{overflow-y:hidden}
   </div>
 </div>
 <div class="fs" id="fs"></div>
+<div id="dlFloat" class="dl-float"></div>
 
 <script>
 "use strict";
@@ -209,6 +242,9 @@ let LAST_INSTALLED_MODS = [];
 let SHOW_HIDDEN_MODS = false;
 let TR_SOURCES = {};
 let TR_CACHE = {};
+let TR_NAME_BUSY = {};
+let DL_FLOAT = null;
+let DL_FLOAT_TIMER = null;
 
 function $(s){ return document.querySelector(s); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -305,6 +341,7 @@ function applyTranslation(key, translated){
       const note = el.parentElement ? el.parentElement.querySelector('.tr-note') : null;
       if(note) note.textContent = '';
     });
+    if(hasCjkText(translated)) applyNameTranslation(key, translated);
   }catch(e){}
 }
 function applyTranslationFailure(key){
@@ -355,6 +392,127 @@ function ensureCardTranslated(card){
     el.textContent = '正在翻译简介…';
     trRequest(src, key);
   }
+}
+function modNameHtml(rawName){
+  const text = String(rawName == null ? "" : rawName).trim();
+  if(!text) return '<span class="mod-name"></span>';
+  if(!trEligible(text)) return `<span class="mod-name">${esc(text)}</span>`;
+  const key = trHash(text);
+  TR_SOURCES[key] = text;
+  const cached = trLocalGet(key);
+  const ok = cached && hasCjkText(cached);
+  return `<span class="mod-name" data-tr-name="${esc(key)}"${ok ? ' data-tr-name-done="1"' : ''}>${esc(ok ? text + '（' + cached + '）' : text)}</span>`;
+}
+function applyNameTranslation(key, translated){
+  const src = TR_SOURCES[key] || "";
+  if(!src || !translated || !hasCjkText(translated)) return;
+  try{
+    document.querySelectorAll('.mod-name[data-tr-name="' + key + '"]').forEach(el => {
+      el.textContent = src + '（' + translated + '）';
+      el.dataset.trNameDone = '1';
+    });
+  }catch(e){}
+}
+function trRequestNameBatch(keys, want){
+  if(!keys.length) return;
+  keys.forEach(k => { TR_NAME_BUSY[k] = true; });
+  const texts = keys.map(k => want[k]);
+  const r = call("startTranslateTexts", JSON.stringify(texts));
+  if(!r || !r.ok){
+    keys.forEach(k => { delete TR_NAME_BUSY[k]; });
+    return;
+  }
+  pollJob(r.job, null, (done) => {
+    let arr = [];
+    try{ arr = JSON.parse(done.result || "[]"); }catch(e){}
+    keys.forEach((k, i) => {
+      delete TR_NAME_BUSY[k];
+      const src = want[k] || "";
+      const t = arr && arr[i] ? String(arr[i]) : "";
+      if(t && t !== src && hasCjkText(t)){
+        trStore(k, t);
+        applyNameTranslation(k, t);
+      }else{
+        document.querySelectorAll('.mod-name[data-tr-name="' + k + '"]').forEach(el => { el.dataset.trNameDone = '1'; });
+      }
+    });
+  }, () => {
+    keys.forEach(k => { delete TR_NAME_BUSY[k]; });
+  });
+}
+function autoTranslateNames(root){
+  if(!MOD_TRANSLATE || !root || !root.querySelectorAll) return;
+  let nodes;
+  try{ nodes = root.querySelectorAll('.mod-name[data-tr-name]'); }catch(e){ return; }
+  const want = {};
+  const keys = [];
+  nodes.forEach(el => {
+    const key = el.dataset.trName;
+    const src = TR_SOURCES[key];
+    if(!src || el.dataset.trNameDone === '1' || TR_NAME_BUSY[key]) return;
+    const cached = trLocalGet(key);
+    if(cached && hasCjkText(cached)){
+      el.textContent = src + '（' + cached + '）';
+      el.dataset.trNameDone = '1';
+      return;
+    }
+    if(!want[key]){ want[key] = src; keys.push(key); }
+  });
+  if(keys.length) trRequestNameBatch(keys, want);
+}
+function fmtSizeKBMB(n){
+  n = Number(n);
+  if(!isFinite(n) || n < 0) return "0 KB";
+  if(n < 1024 * 1024) return Math.round(n / 1024) + " KB";
+  return (n / 1048576).toFixed(2) + " MB";
+}
+function renderDownloadFloat(){
+  const el = document.getElementById("dlFloat");
+  if(!el) return;
+  const f = DL_FLOAT;
+  if(!f){
+    el.classList.remove('show');
+    el.innerHTML = "";
+    return;
+  }
+  const total = (f.total && f.total > 0) ? fmtSizeKBMB(f.total) : (f.state === 'done' ? fmtSizeKBMB(f.done < 0 ? 0 : f.done) : "获取中");
+  const done = f.done >= 0 ? fmtSizeKBMB(f.done) : "0 KB";
+  let pct = f.pct || 0;
+  if((!pct || pct < 0) && f.total > 0 && f.done >= 0) pct = Math.min(100, Math.round(f.done * 100 / f.total));
+  if(f.state === 'done' || f.state === 'error') pct = 100;
+  const title = f.title || (f.state === 'done' ? "模组下载完成" : (f.state === 'error' ? "模组下载失败" : "正在下载模组"));
+  el.innerHTML = `<div class="dl-title">${esc(title)}</div>
+    <div class="dl-name">${esc(f.name || f.repo || "")}</div>
+    <div class="dl-size">总大小 ${esc(total)} / 已下载 ${esc(done)}</div>
+    <div class="dl-sub">${esc(f.sub || "")}</div>
+    <div class="dl-bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
+  el.classList.add('show');
+}
+function startDownloadFloat(repo, sub){
+  if(DL_FLOAT_TIMER){ clearTimeout(DL_FLOAT_TIMER); DL_FLOAT_TIMER = null; }
+  DL_FLOAT = { repo: repo || "", name: repo || "", sub: sub || "准备下载...", done: -1, total: -1, pct: 0, state: 'running', title: '正在下载模组' };
+  renderDownloadFloat();
+}
+function updateDownloadFloat(up){
+  if(!DL_FLOAT || !up) return;
+  if(typeof up.bytesDone === 'number' && up.bytesDone >= 0) DL_FLOAT.done = up.bytesDone;
+  if(typeof up.bytesTotal === 'number' && up.bytesTotal > 0) DL_FLOAT.total = up.bytesTotal;
+  if(typeof up.progress === 'number' && up.progress >= 0) DL_FLOAT.pct = up.progress;
+  else if(DL_FLOAT.total > 0 && DL_FLOAT.done >= 0) DL_FLOAT.pct = Math.min(100, Math.round(DL_FLOAT.done * 100 / DL_FLOAT.total));
+  if(up.message) DL_FLOAT.sub = up.message;
+  renderDownloadFloat();
+}
+function finishDownloadFloat(ok, title, sub, size){
+  if(!DL_FLOAT) DL_FLOAT = { repo: "", name: "", done: -1, total: -1, pct: 100, state: ok ? 'done' : 'error' };
+  DL_FLOAT.state = ok ? 'done' : 'error';
+  DL_FLOAT.title = title || (ok ? "模组下载完成" : "模组下载失败");
+  DL_FLOAT.sub = sub || "";
+  DL_FLOAT.pct = 100;
+  if(typeof size === 'number' && size > 0){ DL_FLOAT.done = size; DL_FLOAT.total = size; }
+  else if(DL_FLOAT.done >= 0 && DL_FLOAT.total <= 0) DL_FLOAT.total = DL_FLOAT.done;
+  renderDownloadFloat();
+  if(DL_FLOAT_TIMER) clearTimeout(DL_FLOAT_TIMER);
+  DL_FLOAT_TIMER = setTimeout(() => { DL_FLOAT = null; renderDownloadFloat(); }, 5000);
 }
 function toggleModCard(card, ev){
   if(ev && ev.target && ev.target.closest && ev.target.closest('button')) return;
@@ -463,10 +621,6 @@ function refreshInfo(){
   DATA_AUTH = !!(st.ok && st.authorized);
   DATA_ROOT = (st.ok && st.root) ? st.root : "";
   DATA_COVERS = !!(st.ok && (st.filesOk || st.modsOk));
-  if(INFO.autoSafeMode){
-    toast("检测到上次载体崩溃，已自动开启安全模式并关闭 GLES 缓存", true);
-    INFO.autoSafeMode = false;
-  }
   refreshBackground();
 }
 async function refreshBackground(){
@@ -505,6 +659,7 @@ function tabCacheKey(name){ return name + "::" + (SELECTED || ""); }
 function markTabFailed(name){ TAB_LOADED[tabCacheKey(name)] = false; }
 function loadTab(name, force){
   if(name === "instances"){ loadInstances(); return; }
+  if(name === "music"){ loadMusic(); return; }
   const key = tabCacheKey(name);
   if(!force && TAB_LOADED[key]) return;
   TAB_LOADED[key] = true;
@@ -512,9 +667,11 @@ function loadTab(name, force){
   else if(name === "graphics") loadGraphics();
   else if(name === "diag") loadDiag();
   else if(name === "settings") loadSettings();
+  else if(name === "music") loadMusic();
 }
 function switchTab(name){
   CURRENT_TAB = name;
+  if(MUSIC_TIMER){ clearInterval(MUSIC_TIMER); MUSIC_TIMER = null; }
   closeInstancePicker();
   document.body.dataset.tab = name;
   document.documentElement.dataset.tab = name;
@@ -889,8 +1046,8 @@ function installedModCardHtml(m){
     <div class="mod-head">
       ${modAvatar(m)}
       <div class="grow" style="min-width:0">
-        <div class="title">${esc(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
-        <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · 点按卡片查看详细介绍</div>
+        <div class="title">${modNameHtml(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
+        <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · ${fmtBytes(m.size)} · 点按卡片查看详细介绍</div>
       </div>
     </div>
     <div class="mod-details">${modDetail(m)}</div>
@@ -954,8 +1111,8 @@ async function loadMods(){
         <div class="mod-head">
           ${modAvatar(m)}
           <div class="grow" style="min-width:0">
-            <div class="title">${esc(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
-            <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · 点按卡片查看详细介绍</div>
+            <div class="title">${modNameHtml(cleanMcText(m.displayName) || cleanMcText(m.name) || m.fileName)} ${modBadges(m)}</div>
+            <div class="small muted">${esc(m.fileName)} · v${esc(m.version || "?")} · ${fmtBytes(m.size)} · 点按卡片查看详细介绍</div>
           </div>
           <button class="btn sm blue" onclick="event.stopPropagation();importMod('${jsq(m.path)}')">导入</button>
         </div>
@@ -964,6 +1121,7 @@ async function loadMods(){
     }
   }
   el.innerHTML = h;
+  autoTranslateNames(el);
 }
 async function toggleMod(name, enable, modName){
   const r = call("toggleMod", SELECTED, name, enable, modName || "");
@@ -1225,8 +1383,8 @@ function renderBrowserList(){
       <div class="mod-head">
         <div class="mod-avatar mod-avatar-text" style="position:relative;overflow:hidden">${initial}${iconHtml}</div>
         <div class="grow" style="min-width:0">
-          <div class="title">${esc(name)} ${badges}</div>
-          <div class="small muted">作者：${esc(author)} · ⭐ ${Number(m.stars) || 0} · 最低版本：${esc(minV || '未声明')}</div>
+          <div class="title">${modNameHtml(name)} ${badges}</div>
+          <div class="small muted">作者：${esc(author)} · ⭐ ${Number(m.stars) || 0} · 最低版本：${esc(minV || '未声明')}${installed ? ' · 大小：' + fmtBytes(installed.size) : ''}</div>
           <div class="small muted">仓库：${esc(repo)} · 点按卡片展开简介</div>
         </div>
       </div>
@@ -1244,6 +1402,7 @@ function renderBrowserList(){
     h += `<button class="btn blue block" onclick="BROWSER_LIMIT += 60; renderBrowserList();">加载更多（剩余 ${arr.length - shown.length} 个）</button>`;
   }
   box.innerHTML = h;
+  autoTranslateNames(box);
 }
 async function loadModBrowserView(force){
   if(!SELECTED){
@@ -1300,9 +1459,11 @@ function downloadBrowserMod(repo, hasJava){
   }
   BROWSER_DL_JOB = { repo: repo, job: r.job };
   updateBrowserStatus("准备下载 " + repo + " ...");
+  startDownloadFloat(repo, "准备下载...");
   renderBrowserList();
   pollJob(r.job, (up) => {
     updateBrowserStatus((up.message || "正在下载...") + (up.progress >= 0 && up.progress < 100 ? (" " + up.progress + "%") : ""));
+    updateDownloadFloat(up);
   }, (done) => {
     let msg = done.message || "下载完成";
     let res = {};
@@ -1314,6 +1475,7 @@ function downloadBrowserMod(repo, hasJava){
       if(res.warnings && res.warnings.length) msg += " · 警告：" + res.warnings.join("; ");
     }catch(e){}
     BROWSER_DL_JOB = null;
+    finishDownloadFloat(true, "下载完成", msg, (typeof res.size === 'number' ? res.size : (DL_FLOAT ? DL_FLOAT.done : -1)));
     let installed = null;
     let ir = null;
     try{
@@ -1351,6 +1513,7 @@ function downloadBrowserMod(repo, hasJava){
     renderBrowserList();
   }, (err) => {
     BROWSER_DL_JOB = null;
+    finishDownloadFloat(false, "下载失败", err, -1);
     updateBrowserStatus("下载失败：" + err);
     toast("下载失败：" + err, true);
     renderBrowserList();
@@ -1552,6 +1715,13 @@ async function saveGraphics(){
 }
 
 /* ---------- settings ---------- */
+function toggleBuiltinOpt(on){
+  const r = call("setBuiltinOpt", !!on);
+  if(!r.ok){ toast(r.error || "保存失败", true); return; }
+  toast(on ? "内置性能优化模组已开启，重启游戏后生效" : "内置性能优化模组已关闭，下次启动游戏时移除");
+  refreshInfo();
+  loadSettings();
+}
 function toggleCarrierFast(on){
   if(!SELECTED){ toast("请先在“实例”页选择实例", true); return; }
   const r = call("setSettings", SELECTED, JSON.stringify({carrier_fast: !!on}));
@@ -1563,23 +1733,14 @@ function toggleBigCore(on){
   if(!SELECTED){ toast("请先在“实例”页选择实例", true); return; }
   const r = call("setSettings", SELECTED, JSON.stringify({rust_bigcore: !!on}));
   if(!r.ok){ toast(r.error || "保存失败", true); return; }
-  toast(on ? "双大核模式已开启，重启游戏后生效" : "双大核模式已关闭，重启游戏后生效");
+  toast(on ? "双大核绑定已开启，重启游戏后生效" : "双大核绑定已关闭，重启游戏后生效");
   loadSettings();
 }
-function toggleSafeMode(on){
-  const r = call("setSafeMode", !!on);
+function toggleBatchOpt(on){
+  const r = call("setBatchOpt", !!on);
   if(!r.ok){ toast(r.error || "保存失败", true); return; }
-  toast(on ? "安全模式已开启：下次启动不注入覆盖包" : "安全模式已关闭：下次启动恢复覆盖包注入");
+  toast(on ? "SpriteBatch 排序优化已开启，重启游戏后生效" : "SpriteBatch 排序优化已关闭，重启游戏后生效");
   refreshInfo();
-  loadSettings();
-}
-function toggleOvrPart(bit, on){
-  let cur = (INFO.ovrMask === undefined || INFO.ovrMask === null) ? 7 : (INFO.ovrMask | 0);
-  const next = on ? (cur | bit) : (cur & ~bit);
-  const r = call("setOvrMask", next);
-  if(!r.ok){ toast(r.error || "保存失败", true); return; }
-  INFO.ovrMask = next;
-  toast("覆盖层设置已保存，重启游戏后生效");
   loadSettings();
 }
 function toggleGlCache(on){
@@ -1600,20 +1761,6 @@ async function openAspectPicker(){
   if(!r.ok){ toast(r.error || "保存失败", true); return; }
   INFO.aspectRatio = v;
   toast("游戏画面比例已设置为 " + (v === "16:9" ? "16:9" : "跟随屏幕") + "，重启游戏后生效");
-  loadSettings();
-}
-async function openResScalePicker(){
-  const rs = Math.round((parseFloat(INFO.resScale || 1) || 1) * 100);
-  const opts = [100, 85, 75, 60, 50];
-  const v = await uiChoose("渲染分辨率缩放", opts.map(n => ({label: n + "%", value: String(n / 100), active: n === rs})));
-  if(v == null) return;
-  setResScale(v);
-}
-function setResScale(v){
-  const r = call("setResScale", String(v));
-  if(!r.ok){ toast(r.error || "保存失败", true); return; }
-  INFO.resScale = parseFloat(v);
-  toast("渲染分辨率已设置为 " + Math.round(parseFloat(v) * 100) + "%，重启游戏后生效");
   loadSettings();
 }
 async function resetDataAuth(){
@@ -1650,45 +1797,43 @@ async function loadSettings(){
       <button id="modTranslateBtn" class="btn sm lang-toggle ${MOD_TRANSLATE ? 'active' : ''}" onclick="toggleModTranslate()" title="切换自动汉化与英文简介翻译">文/英</button>
     </div>
     <div class="small muted" style="margin-top:8px">下载源：GitHub 与镜像自动切换${BROWSER_MIRROR ? ' · 当前列表：' + esc(BROWSER_MIRROR) : ''}${SELECTED ? ' · 当前实例构建：' + esc(curGv || '未知') : ''}</div>
-    <div class="small muted" style="margin-top:6px">开启后下载模组会检测 bundles：已有中文则不改；没有则检测其他语言文件翻译生成 bundle_zh_CN，并把 mod.json / mod.hjson / plugin.json 的英文简介改成中文。浏览列表、已安装和来源模组中的英文简介在展开卡片时也会自动翻译成中文（结果会缓存）；关闭后全部保持原文。修改只作用于下载到启动器里的模组文件。</div>
+    <div class="small muted" style="margin-top:6px">开启后下载模组会检测 bundles：已有中文则不改；没有则检测其他语言文件翻译生成 bundle_zh_CN，并把 mod.json / mod.hjson / plugin.json 的英文简介改成中文。浏览列表、已安装和来源模组中的英文名称会显示为“英文名（中文名）”，英文简介在展开卡片时也会自动翻译成中文（结果会缓存）；关闭后全部保持原文。修改只作用于下载到启动器里的模组文件。</div>
   </div>`;
-  let bigcore = false;
-  let carrierFast = false;
+  let bigcore = true;
+  let carrierFast = true;
   if(SELECTED){
     const sr = call("getSettings", SELECTED);
-    bigcore = !!(sr.ok && sr.values && sr.values.rust_bigcore);
-    carrierFast = !!(sr.ok && sr.values && sr.values.carrier_fast);
+    const v = (sr.ok && sr.values) ? sr.values : {};
+    bigcore = Object.prototype.hasOwnProperty.call(v, 'rust_bigcore') ? !!v.rust_bigcore : true;
+    carrierFast = Object.prototype.hasOwnProperty.call(v, 'carrier_fast') ? !!v.carrier_fast : true;
   }
+  const batchOpt = INFO.batchOpt !== false;
+  const glCache = INFO.glCache !== false;
+  h += '<div class="section-title">性能优化（重启游戏后生效）</div>';
+  const builtinOpt = INFO.builtinOpt !== false;
+  h += `<div class="card iso-box"><label class="row">
+    <input type="checkbox" ${builtinOpt ? 'checked' : ''} onchange="toggleBuiltinOpt(this.checked)">
+    <div class="grow"><b>内置性能优化模组（全版本通用）</b><div class="small muted">视觉粒子/特效在所有模式下始终完全跳过（不创建、不绘制，保留全部音效，包括游戏内“建筑特效”关闭时的音效）；内置优化模组还提供低帧率自动关闭光照/护盾/天气与 MI2 Utilities 建筑库存标签关闭。</div></div>
+  </label></div>`;
   h += `<div class="card iso-box"><label class="row">
     <input type="checkbox" ${carrierFast ? 'checked' : ''} onchange="toggleCarrierFast(this.checked)">
-    <div class="grow"><b>极致性能渲染（关闭阴影/光照/黑暗/Bloom）</b><div class="small muted">通过载体覆盖对应版本的 Renderer：跳过阴影、光照、黑暗、Bloom 全屏后期通道，减少 GPU 负担；画面会变亮、没有墙体阴影。支持 135.2 / 146 / 153 / 160.7 载体，需要重新启动游戏。</div></div>
+    <div class="grow"><b>极致性能渲染（阴影/光照/黑暗/Bloom + 特效精简）</b><div class="small muted">通过载体覆盖对应版本 Renderer：跳过阴影、光照、黑暗、Bloom 四个全屏后期通道，并额外关闭粒子特效创建、护盾/建造光束 FBO、光照收集与天气渲染，减少建筑/单位密集和物品高速流转时的卡顿；建筑、单位、子弹本体仍正常显示，画面会变亮、没有墙体阴影与粒子特效。支持 135.2 / 146 / 153 / 160.7。</div></div>
   </label></div>`;
   h += `<div class="card iso-box"><label class="row">
     <input type="checkbox" ${bigcore ? 'checked' : ''} onchange="toggleBigCore(this.checked)">
-    <div class="grow"><b>双大核模式（游戏加速）</b><div class="small muted">载体原生库把游戏的 GLThread/main 线程绑定到本机最高频的大核簇，减少调度到小核；所有 APK 通用，需要重新启动游戏生效，Rust 加速版仍保留其原有绑定逻辑。</div></div>
+    <div class="grow"><b>双大核绑定（游戏加速）</b><div class="small muted">载体原生库检测本机最高频的大核簇，把游戏的 GLThread / main / RenderThread 绑定到大核并提升线程优先级；所有 APK 通用。</div></div>
   </label></div>`;
-  const sm = !!INFO.safeMode;
   h += `<div class="card iso-box"><label class="row">
-    <input type="checkbox" ${sm ? 'checked' : ''} onchange="toggleSafeMode(this.checked)">
-    <div class="grow"><b>载体安全模式（不注入渲染覆盖包）</b><div class="small muted">开启后载体只加载原 APK 的 dex / 资源 / 原生库，完全不注入 Renderer / AndroidGL20 / SpriteBatch 覆盖，适合排查兼容问题或运行改版 APK；重启游戏生效。</div></div>
+    <input type="checkbox" ${batchOpt ? 'checked' : ''} onchange="toggleBatchOpt(this.checked)">
+    <div class="grow"><b>SpriteBatch 排序优化</b><div class="small muted">覆盖游戏批处理类：绘制请求已按 Z 有序时跳过排序，已有序时走 O(n) 快速检测；153/160 使用复制到 copy 缓冲的快速路径。</div></div>
   </label></div>`;
-  const mask = (INFO.ovrMask === undefined || INFO.ovrMask === null) ? 7 : (INFO.ovrMask | 0);
-  h += `<div class="card iso-box"><div class="small muted" style="margin-bottom:6px">覆盖层精细开关（需先关闭上方“载体安全模式”才生效；用于逐层排查黑屏）</div>
-    <label class="row"><input type="checkbox" ${(mask & 1) ? 'checked' : ''} onchange="toggleOvrPart(1, this.checked)"><div class="grow"><b>渲染器覆盖 Renderer</b><div class="small muted">阴影/光照/黑暗/Bloom 跳过着色与 FrameStats 帧统计</div></div></label>
-    <label class="row" style="margin-top:8px"><input type="checkbox" ${(mask & 2) ? 'checked' : ''} onchange="toggleOvrPart(2, this.checked)"><div class="grow"><b>GLES 包装层 AndroidGL20</b><div class="small muted">GLES 状态缓存调用 hook（还需打开下方 GLES 状态缓存开关）</div></div></label>
-    <label class="row" style="margin-top:8px"><input type="checkbox" ${(mask & 4) ? 'checked' : ''} onchange="toggleOvrPart(4, this.checked)"><div class="grow"><b>批处理排序 SpriteBatch</b><div class="small muted">已排序请求的 O(n) 快速路径</div></div></label>
-  </div>`;
-  const gc = INFO.glCache !== false;
   h += `<div class="card iso-box"><label class="row">
-    <input type="checkbox" ${gc ? 'checked' : ''} onchange="toggleGlCache(this.checked)">
-    <div class="grow"><b>GLES 状态缓存（自研渲染层）</b><div class="small muted">覆盖 AndroidGL20，在每次 GL 调用前缓存并跳过重复的纹理/缓冲/FBO/Shader/混合/视口/裁剪状态调用，减少 JNI 开销；每帧和暂停时自动清空，兼容模组与自定义 GLSL。若遇到画面异常可关闭后重启游戏。</div></div>
+    <input type="checkbox" ${glCache ? 'checked' : ''} onchange="toggleGlCache(this.checked)">
+    <div class="grow"><b>GLES 状态缓存</b><div class="small muted">覆盖 AndroidGL20：缓存并跳过重复的纹理 / FBO / Renderbuffer / Shader / 混合 / 视口 / 裁剪 / 深度 / 颜色等状态调用；缓冲绑定始终真实执行，每帧和暂停时自动清理，兼容模组与自定义 GLSL。</div></div>
   </label></div>`;
-  const rs = Math.round((parseFloat(INFO.resScale || 1) || 1) * 100);
   const ar = INFO.aspectRatio || "16:9";
   h += `<div class="card iso-box"><div class="row"><div class="grow"><b>游戏画面比例</b><div class="small muted">16:9 时游戏画面按 16:9 居中显示并保留黑边，不拉伸变形；跟随屏幕则铺满整屏。重启游戏后生效。</div></div>
     <button class="btn sm choice-btn" onclick="openAspectPicker()"><span>${ar === "screen" ? "跟随屏幕" : "16:9"}</span><span>▾</span></button></div></div>`;
-  h += `<div class="card iso-box"><div class="row"><div class="grow"><b>渲染分辨率缩放</b><div class="small muted">通过降低 GL 表面缓冲分辨率并由系统拉伸显示，减少 GPU 填充压力；模组与 GLSL 着色器保持兼容。重启游戏后生效。</div></div>
-    <button class="btn sm choice-btn" onclick="openResScalePicker()"><span>${rs}%</span><span>▾</span></button></div></div>`;
   const pathsRes = call("getCustomPaths", SELECTED || "");
   const paths = (pathsRes.ok && pathsRes.paths) ? pathsRes.paths : {};
   if(SELECTED){
@@ -1704,7 +1849,7 @@ async function loadSettings(){
   h += '<div class="section-title">外观</div>';
   h += `<div class="card"><div class="row"><div class="grow"><b>自定义背景</b><div class="small muted">选择一张图片作为启动器背景，按居中裁切显示并保持原始比例不拉伸；竖版图片只显示中间部分，不会压缩变形。</div></div>
     <div class="actions"><button class="btn sm blue" onclick="pickBackground()">选择背景图</button><button class="btn sm danger" onclick="clearBackground()">恢复默认</button></div></div></div>`;
-  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 9.0</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
+  h += '<div class="section-title">关于</div><div class="card"><div>像素工厂启动器 10.0</div><div class="small muted" style="margin-top:4px">管理实例、模组、图形设置与诊断；所有界面为中文。</div></div>';
   el.innerHTML = h;
 }
 
@@ -1831,6 +1976,190 @@ async function doReport(){
   toast("报告已保存: " + r.path);
 }
 
+/* ---------- built-in launcher music player (kf folder) ---------- */
+let MUSIC_TRACKS = [];
+let MUSIC_STATE = {ok:false,path:"",playing:false,position:0,duration:0,volume:1,shuffle:false,repeat:0};
+let MUSIC_TIMER = null;
+let MUSIC_SEEKING = false;
+
+function musicBaseName(p){
+  const s = String(p || "");
+  const i = s.lastIndexOf("/");
+  return i >= 0 ? s.substring(i + 1) : s;
+}
+function musicFmtTime(ms){
+  ms = Math.max(0, Number(ms) || 0);
+  const sec = Math.floor(ms / 1000), m = Math.floor(sec / 60), s = sec % 60;
+  return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+}
+function loadMusic(){
+  const el = $("#view-music");
+  if(!el) return;
+  if(MUSIC_TIMER){ clearInterval(MUSIC_TIMER); MUSIC_TIMER = null; }
+  const auto = localStorage.getItem('musicAuto') !== '0';
+  el.innerHTML = `<div class="row" style="margin-bottom:8px"><div class="grow section-title" style="margin:0">背景音乐（本地 kf 目录）</div><button class="btn sm pri" onclick="musicPickFiles()">导入音乐</button><button class="btn sm" onclick="musicRefresh(true)">刷新</button></div>
+  <div class="small muted" style="margin-bottom:8px">kf 目录：<span class="mono" id="muKfPath"></span></div>
+  <div class="music-wrap">
+    <div class="music-left card">
+      <div class="music-title" id="muTitle">未播放</div>
+      <div class="music-sub" id="muSub">本地音乐目录 kf</div>
+      <div class="music-cover" id="muCover">♪</div>
+      <div class="music-prog"><span id="muCur">00:00</span><input type="range" id="muSeek" min="0" max="1000" value="0" oninput="musicSeekInput(this.value)" onchange="musicSeekCommit(this.value)"><span id="muDur">00:00</span></div>
+      <div class="music-ctrl">
+        <button class="btn" id="muShuffle" onclick="musicToggleShuffle()" title="随机播放">🔀</button>
+        <button class="btn" onclick="musicPrev()" title="上一首">⏮</button>
+        <button class="btn play" id="muPlay" onclick="musicTogglePlay()" title="播放/暂停">▶</button>
+        <button class="btn" onclick="musicNext()" title="下一首">⏭</button>
+        <button class="btn" id="muRepeat" onclick="musicCycleRepeat()" title="顺序/列表循环/单曲循环">🔁</button>
+      </div>
+      <div class="music-vol"><span>音量</span><input type="range" id="muVol" min="0" max="100" value="100" oninput="musicVolumeChange(this.value)"><span id="muVolTxt">100%</span></div>
+      <label class="row small" style="margin-top:8px;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="muAuto" ${auto ? 'checked' : ''} onchange="musicAutoChange(this.checked)"><span>启动器启动时自动播放 kf 背景音乐</span></label>
+      <div class="small muted" style="margin-top:6px">支持 mp3 / flac / wav / ogg / m4a / aac；在这里播放时会使用同一套播放内核，切换到其他页签后继续播放。</div>
+    </div>
+    <div class="music-right card">
+      <input class="music-search" id="muSearch" placeholder="搜索本地音乐" oninput="musicRenderList()">
+      <div class="row small muted" style="margin-bottom:6px"><span class="grow">播放列表</span><span id="muCount">0 首</span></div>
+      <div class="music-list" id="muList"></div>
+    </div>
+  </div>`;
+  const kp = call("musicKfPath");
+  if(kp && $("#muKfPath")) $("#muKfPath").textContent = kp;
+  musicRefresh(false);
+  MUSIC_TIMER = setInterval(musicPoll, 400);
+}
+function musicRefresh(showToast){
+  const raw = call("musicList");
+  try{ MUSIC_TRACKS = JSON.parse(raw || "[]"); }catch(e){ MUSIC_TRACKS = []; }
+  call("musicSetPlaylist", JSON.stringify(MUSIC_TRACKS.map(t => t.path)));
+  musicPoll();
+  if(showToast) toast("已刷新音乐列表：" + MUSIC_TRACKS.length + " 首");
+}
+function musicPoll(){
+  const r = call("musicState");
+  try{ MUSIC_STATE = JSON.parse(r || "{}"); }catch(e){ return; }
+  if(!MUSIC_STATE || !MUSIC_STATE.ok) return;
+  const titleEl = $("#muTitle");
+  if(!titleEl) return;
+  const path = MUSIC_STATE.path || "";
+  titleEl.textContent = path ? musicBaseName(path) : "未播放";
+  $("#muSub").textContent = path ? (MUSIC_STATE.playing ? "正在播放本地音乐" : "已暂停") : "本地音乐目录 kf";
+  $("#muCover").textContent = MUSIC_STATE.playing ? "♫" : "♪";
+  $("#muPlay").textContent = MUSIC_STATE.playing ? "⏸" : "▶";
+  $("#muShuffle").classList.toggle("on", !!MUSIC_STATE.shuffle);
+  const rep = Number(MUSIC_STATE.repeat) || 0;
+  const br = $("#muRepeat");
+  br.classList.toggle("on", rep !== 0);
+  br.textContent = rep === 2 ? "🔂" : "🔁";
+  br.title = rep === 0 ? "顺序播放" : (rep === 1 ? "列表循环" : "单曲循环");
+  const dur = Number(MUSIC_STATE.duration) || 0;
+  const pos = Number(MUSIC_STATE.position) || 0;
+  $("#muDur").textContent = musicFmtTime(dur);
+  if(!MUSIC_SEEKING){
+    $("#muCur").textContent = musicFmtTime(pos);
+    const sk = $("#muSeek");
+    if(sk) sk.value = dur > 0 ? Math.round(Math.min(pos, dur) * 1000 / dur) : 0;
+  }
+  const vol = Math.round((MUSIC_STATE.volume === undefined ? 1 : Number(MUSIC_STATE.volume)) * 100);
+  const vEl = $("#muVol");
+  if(vEl && document.activeElement !== vEl) vEl.value = vol;
+  const vTxt = $("#muVolTxt");
+  if(vTxt) vTxt.textContent = vol + "%";
+  musicRenderList();
+}
+function musicFiltered(){
+  const q = (($("#muSearch") || {}).value || "").trim().toLowerCase();
+  if(!q) return MUSIC_TRACKS;
+  return MUSIC_TRACKS.filter(t => String(t.name || "").toLowerCase().includes(q));
+}
+function musicRenderList(){
+  const box = $("#muList");
+  if(!box) return;
+  const arr = musicFiltered();
+  const cnt = $("#muCount");
+  if(cnt) cnt.textContent = arr.length + " 首";
+  if(!arr.length){
+    box.innerHTML = '<div class="empty">' + (MUSIC_TRACKS.length ? '没有匹配的音乐' : '暂无本地音乐<br>点击“导入音乐”，或把文件放入 kf 目录') + '</div>';
+    return;
+  }
+  let h = "";
+  arr.forEach((t, i) => {
+    const active = MUSIC_STATE.path && t.path === MUSIC_STATE.path;
+    h += `<div class="music-item${active ? ' active' : ''}" onclick="musicPlayPath('${jsq(t.path)}')"><div class="idx">${active && MUSIC_STATE.playing ? '♪' : (i + 1)}</div><div class="nm">${esc(t.name || musicBaseName(t.path))}</div></div>`;
+  });
+  box.innerHTML = h;
+}
+function musicPlayPath(path){
+  const r = call("musicPlay", path);
+  if(r && !r.ok){ toast(r.error || "无法播放", true); return; }
+  setTimeout(musicPoll, 100);
+}
+function musicTogglePlay(){
+  if(!MUSIC_STATE.path){
+    const arr = musicFiltered();
+    if(arr.length) musicPlayPath(arr[0].path);
+    return;
+  }
+  call("musicToggle");
+  setTimeout(musicPoll, 80);
+}
+function musicNext(){ call("musicNext"); setTimeout(musicPoll, 100); }
+function musicPrev(){ call("musicPrev"); setTimeout(musicPoll, 100); }
+function musicToggleShuffle(){
+  MUSIC_STATE.shuffle = !MUSIC_STATE.shuffle;
+  call("musicShuffle", !!MUSIC_STATE.shuffle);
+  setTimeout(musicPoll, 60);
+}
+function musicCycleRepeat(){
+  const next = ((Number(MUSIC_STATE.repeat) || 0) + 1) % 3;
+  call("musicRepeat", next);
+  setTimeout(musicPoll, 60);
+}
+function musicSeekInput(v){
+  MUSIC_SEEKING = true;
+  const dur = Number(MUSIC_STATE.duration) || 0;
+  $("#muCur").textContent = musicFmtTime(dur * (Number(v) / 1000));
+}
+function musicSeekCommit(v){
+  MUSIC_SEEKING = false;
+  const dur = Number(MUSIC_STATE.duration) || 0;
+  if(dur > 0) call("musicSeek", Math.round(dur * (Number(v) / 1000)));
+  setTimeout(musicPoll, 80);
+}
+function musicVolumeChange(v){
+  const n = Math.max(0, Math.min(100, Number(v)));
+  call("musicVolume", n / 100);
+  MUSIC_STATE.volume = n / 100;
+  const txt = $("#muVolTxt");
+  if(txt) txt.textContent = Math.round(n) + "%";
+}
+function musicAutoChange(on){
+  localStorage.setItem('musicAuto', on ? '1' : '0');
+  toast(on ? "启动器将自动播放 kf 背景音乐" : "已关闭启动器自动背景音乐");
+}
+function musicPickFiles(){ call("musicPickFiles"); }
+function musicAutoCheck(){
+  try{
+    if(localStorage.getItem('musicAuto') === '0') return;
+    const r = call("musicState");
+    let st = {};
+    try{ st = JSON.parse(r || "{}"); }catch(e){}
+    if(st && st.ok && st.path) return;
+    const raw = call("musicList");
+    let tracks = [];
+    try{ tracks = JSON.parse(raw || "[]"); }catch(e){}
+    if(!tracks.length) return;
+    call("musicSetPlaylist", JSON.stringify(tracks.map(t => t.path)));
+    call("musicPlay", tracks[0].path);
+  }catch(e){}
+}
+window.__onMusicImported = function(count){
+  if(MUSIC_TIMER){
+    toast("已导入 " + (count || 0) + " 首到 kf 目录");
+    musicRefresh(false);
+  }else{
+    toast("已导入 " + (count || 0) + " 首到 kf 目录");
+  }
+};
 /* ---------- lifecycle ---------- */
 window.__onResume = function(){
   call("syncCarrierData");
@@ -1839,6 +2168,7 @@ window.__onResume = function(){
   updateLandscapeDock();
   if(EDIT_INST_ID) refreshEditAvatar();
   if(CURRENT_TAB === "instances") loadInstances();
+  else if(CURRENT_TAB === "music") loadMusic();
   else loadTab(CURRENT_TAB, false);
 };
 window.__onBack = function(){
@@ -1865,6 +2195,7 @@ window.__onBack = function(){
     return;
   }
   loadInstances();
+  setTimeout(musicAutoCheck, 400);
 })();
 </script>
 </body>

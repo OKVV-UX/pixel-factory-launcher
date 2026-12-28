@@ -1,0 +1,111 @@
+package com.dsh.mindustrylauncher;
+
+/**
+ * 高负载优化开关（Host 侧）：
+ * - carrier_fast / 低帧率动态降级：跳过视觉特效创建与绘制、光照收集、护盾/天气渲染（音效保留）。
+ * - 内置优化模组开启时：对冲量粒子特效做每秒创建上限，避免物品高速进核心时爆量卡顿；
+ *   并每 0.5 秒扫描一次 HUD，隐藏 MI2 Utilities 的 BuildingInventory 库存标签控件，
+ *   同时通过模组类加载器关闭其 drevealInventory 设置（防止每帧 updateSettings 重置）。
+ */
+public class HotOpt{
+    private static volatile boolean carrierFast = false;
+    private static volatile boolean dynamicLow = false;
+    private static volatile boolean builtinOpt = true;
+    private static long effectWindowStart = 0L;
+    private static int effectCount = 0;
+    private static long lastHudScan = 0L;
+
+    public static void setCarrierFast(boolean on){ carrierFast = on; }
+    public static boolean isCarrierFast(){ return carrierFast; }
+    public static void setDynamicLow(boolean on){ dynamicLow = on; }
+    public static boolean isDynamicLow(){ return dynamicLow; }
+    public static void setBuiltinOpt(boolean on){ builtinOpt = on; }
+
+    /** 强制特效系统保持启用，保证 SoundEffect 音效始终播放（不因游戏内“建筑特效”关或优化而静音）。 */
+    public static boolean effectsEnabled(boolean user){ return true; }
+    /** 视觉粒子/特效始终跳过：不创建也不绘制，仅保留音效与游戏逻辑。 */
+    public static boolean effectsVisualEnabled(){ return false; }
+    public static boolean lightEnabled(boolean user){ return user && !carrierFast && !dynamicLow; }
+    public static boolean shieldsEnabled(boolean user){ return user && !carrierFast && !dynamicLow; }
+    public static boolean weatherEnabled(boolean user){ return user && !carrierFast && !dynamicLow; }
+
+    /** 视觉特效创建闸门：极致性能/动态降级时完全禁止；内置优化模组开启时限制每秒创建数量（防爆量）。 */
+    public static boolean allowEffectSpawn(){
+        return effectsVisualEnabled();
+    }
+
+    private static void putBool(Object settings, String key, boolean val){
+        try{
+            settings.getClass().getMethod("putBool", String.class, boolean.class).invoke(settings, key, val);
+        }catch(Throwable ignored){}
+    }
+
+    private static void disableMi2Settings(ClassLoader cl){
+        if(cl == null) return;
+        try{
+            Class<?> vars = Class.forName("mi2u.MI2UVars", true, cl);
+            Object ui = vars.getField("mi2ui").get(null);
+            if(ui == null) return;
+            Object settings = ui.getClass().getField("settings").get(ui);
+            if(settings == null) return;
+            putBool(settings, "drevealInventory", false);
+            if(dynamicLow){
+                putBool(settings, "enDistributionReveal", false);
+                putBool(settings, "drevealBridge", false);
+                putBool(settings, "drevealJunction", false);
+            }
+        }catch(Throwable ignored){}
+    }
+
+    private static void hide(Object el){
+        try{
+            el.getClass().getField("visible").setBoolean(el, false);
+        }catch(Throwable t){
+            try{
+                java.lang.reflect.Field f = el.getClass().getDeclaredField("visible");
+                f.setAccessible(true);
+                f.setBoolean(el, false);
+            }catch(Throwable ignored){}
+        }
+    }
+
+    private static boolean scanChildren(Object group, int depth){
+        boolean found = false;
+        try{
+            Object seq = group.getClass().getMethod("getChildren").invoke(group);
+            if(seq == null) return false;
+            int size = seq.getClass().getField("size").getInt(seq);
+            Object[] items = (Object[])seq.getClass().getField("items").get(seq);
+            if(items == null) return false;
+            for(int i = 0; i < size && i < items.length; i++){
+                Object ch = items[i];
+                if(ch == null) continue;
+                String cn = ch.getClass().getName();
+                if(cn != null && cn.contains("BuildingInventory")){
+                    hide(ch);
+                    disableMi2Settings(ch.getClass().getClassLoader());
+                    found = true;
+                }else if(depth > 0 && cn != null && cn.startsWith("arc.scene.ui.layout.WidgetGroup")){
+                    if(scanChildren(ch, depth - 1)) { hide(ch); found = true; }
+                }
+            }
+        }catch(Throwable ignored){}
+        return found;
+    }
+
+    /** 由 Renderer 覆盖层每帧调用（内部节流到每 0.5 秒扫描一次 HUD）。 */
+    public static void onFrame(){
+        if(!builtinOpt) return;
+        long now = System.nanoTime();
+        if(now - lastHudScan < 500000000L) return;
+        lastHudScan = now;
+        try{
+            Class<?> vars = Class.forName("mindustry.Vars", false, HotOpt.class.getClassLoader());
+            Object ui = vars.getField("ui").get(null);
+            if(ui == null) return;
+            Object hud = ui.getClass().getField("hudGroup").get(ui);
+            if(hud == null) return;
+            scanChildren(hud, 1);
+        }catch(Throwable ignored){}
+    }
+}

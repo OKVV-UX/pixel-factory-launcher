@@ -3,10 +3,10 @@
 一个**不需要把游戏安装到系统**的 Mindustry Android 启动器：导入未安装的 `.apk` 后，由启动器的 `:game` 进程直接注入目标 APK 的 dex、assets 与 native 库并启动游戏的 `AndroidLauncher`。每个导入的 APK 拥有独立实例与数据槽位，模组、存档、`settings.bin` 互不覆盖；内置自研性能优化与完整中文界面。
 
 - 包名：`com.dsh.mindustrylauncher`
-- 当前版本：**9.0**（versionCode 87）
+- 当前版本：**10.0**（versionCode 103）
 - 适用系统：Android 5.0+（minSdk 21，targetSdk 30）
-- 发布产物：`release/像素工厂启动器-9.0.apk`（Android 版）
-- PC 版发布包：`release/pixel-factory-launcher-pc-9.0.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v9.0 Release）
+- 发布产物：`release/像素工厂启动器-10.0.apk`（Android 版）
+- PC 版发布包：`release/pixel-factory-launcher-pc-10.0.zip`（Windows / Linux / macOS，源码在 `pc/`，同样挂在 v10.0 Release）
 - 宣传片：`pixel-factory-launcher-promo-8.7.mp4`（v8.7 Release 资产，64 秒 1080p 原创配乐 + 中文逐字字幕；PC 版“关于”里也可点“观看宣传片”）
 - 游戏截图（60 FPS 实测，Adreno 613）：
 
@@ -57,6 +57,12 @@
 - 清理 Mindustry 颜色标记（`[#000FF]`、`[green]` 等），统一纯白显示。
 - 导入来源目录默认 `/sdcard/像素工厂/启动器/mods`（存在时；否则回退 `/sdcard/像素工厂/模组`），导入为复制到实例私有槽位，不会移动/删除来源目录里的原始文件。
 
+### 音乐播放器
+- 启动器内“音乐”页签与游戏暂停菜单中的“音乐”按钮共用同一本地播放内核与 `kf` 目录。
+- 本地音乐目录：`/storage/emulated/0/Android/data/com.dsh.mindustrylauncher/files/kf`；支持在启动器或游戏内播放器中“导入音乐”（系统文件选择器多选，自动复制到 `kf`）。
+- 播放器功能：播放/暂停、上一首/下一首、进度拖动、当前/总时长、音量、搜索、播放列表、随机播放、顺序/列表循环/单曲循环；退出播放器界面后继续播放，启动器可设置启动时自动播放 kf 背景音乐。
+- 支持 mp3 / flac / wav / ogg / m4a / aac；不包含 QQ 音乐 / 网易云音乐登录或在线曲库。
+
 ### 图形
 - 只显示游戏内“图形”菜单对应的设置项（白名单），动态跟随 `settings.bin` 增删；未知自定义键也能显示并保持原类型保存。
 - 提供“流畅优先 / 均衡 / 原版默认”预设；流畅优先会联动开启载体极致性能渲染。
@@ -73,12 +79,9 @@
 - 固定横屏：检测游戏内“锁定横屏”（`settings.bin` 的 `landscape`）与系统竖屏锁定/旋转方向，载体页与目标 `AndroidLauncher` 强制传感器横屏并在生命周期内持续纠正，修复竖屏锁定下游戏画面缩成中间一条的问题。
 - 版本隔离开关。
 - 自动汉化 / 英文简介翻译（“文/英”开关，默认开启）。
-- 极致性能渲染（Renderer 覆盖，跳过阴影/光照/黑暗/Bloom 全屏后期通道）。
-- 双大核模式（把渲染/逻辑线程绑定到最高频大核）。
-- 载体安全模式（不注入任何覆盖层，按原 APK 运行）。
-- 覆盖层分层开关：Renderer / AndroidGL20 / SpriteBatch 可独立开关。
-- GLES 状态缓存开关。
-- 渲染分辨率缩放（100% / 85% / 75% / 60% / 50%）。
+- 性能优化（重启游戏生效）：极致性能渲染（跳过阴影/光照/黑暗/Bloom，并额外跳过光照收集/护盾/天气；视觉粒子/特效始终完全跳过但保留音效）、双大核绑定、SpriteBatch 排序优化、GLES 状态缓存。
+- 内置性能优化模组（全版本通用，默认开启）：低帧率动态降级、限制/清理过量实体、关闭 MI2 Utilities 建筑库存/物品数量标签。
+- 本地音乐播放器（“音乐”页签）：详见下方“音乐播放器”说明；启动器启动时可选自动播放 kf 背景音乐。
 - 游戏画面比例：16:9（默认）或跟随屏幕，保持比例不拉伸，黑边填充。
 - 自定义背景：从相册/图片选择器选图，居中裁切（`background-size: cover`）、不拉伸，持久保存，可恢复默认。
 - 所有确认弹窗、选择器、Toast 均为启动器自定义深色样式，不使用系统原生 `confirm` / `select` / Toast（页面不可用时才回退系统 Toast）。
@@ -107,7 +110,7 @@
 ## 自研性能优化
 
 1. **Renderer 覆盖（135.2 / 146 / 153 / 160.7）**
-   - 极致性能渲染（`carrier_fast`）开启时跳过阴影、光照、黑暗、Bloom 四个全屏后期通道。
+   - 极致性能渲染（`carrier_fast`）开启时跳过阴影、光照、黑暗、Bloom 四个全屏后期通道；视觉粒子/特效在所有模式下始终跳过创建与绘制，音效保留。
    - 在帧首/帧尾插入 `FrameStats`，统计真实渲染 FPS、平均/最大帧时间与卡顿帧数，供诊断页读取。
 2. **AndroidGL20 覆盖 + GLES 状态缓存（GLCache）**
    - 缓存并跳过重复的纹理 / FBO / Renderbuffer / Shader / `glEnable` / `glDisable` / 混合 / 视口 / 裁剪 / 深度 / 颜色 / 清屏等状态调用。
@@ -115,22 +118,19 @@
 3. **SpriteBatch 覆盖**
    - 批处理排序前先做 O(n) 有序检测，已排序时跳过排序；153/160 使用快速复制到 copy 缓冲。
 4. **载体级功能**
-   - **渲染分辨率缩放**：100/85/75/60/50%，通过 `SurfaceHolder.setFixedSize` + 系统拉伸实现，兼容模组 GLSL，不破坏游戏内逻辑分辨率。
-   - **双大核原生库 `libcarrier_opt.so`**：纯 syscall 无 libc 依赖，读取 `/sys/devices/system/cpu/cpu*/cpufreq` 检测最高频大核，把 GLThread / main / RenderThread 绑定到大核并提升调度优先级。
+    - **双大核原生库 `libcarrier_opt.so`**：纯 syscall 无 libc 依赖，读取 `/sys/devices/system/cpu/cpu*/cpufreq` 检测最高频大核，把 GLThread / main / RenderThread 绑定到大核并提升调度优先级。
    - **16:9 画面比例**：把目标游戏 `GLSurfaceView` 布局为居中 16:9 区域，背景黑色填充，保持比例不拉伸；切换“跟随屏幕”后铺满。
    - **Rust 精确帧限速**（`rust-src/`）：`libmindustry_rust.so` 供 135.2 游戏内 `mindustry.RustBridge` 使用；老版本 135.2 的 `fpscap` 使用 `Thread.sleep`，剩余等待小于 2ms 时容易睡过头导致 60→30 掉帧，Rust 版在剩余 <2ms 时不睡、交给 Android vsync，剩余 >2ms 时先睡再自旋最后 1ms；同时修复 `RustBridge.loaded` 被重置的问题。
    - 宿主声明 `largeHeap`、`isGame`、`appCategory=game`。
 5. **安全与回退**
-   - 安全模式：不注入任何覆盖包，仅按原 APK 运行。
-   - 覆盖层分层开关：Renderer / AndroidGL20 / SpriteBatch 可独立开关。
-   - GLES 状态缓存独立开关。
-   - 覆盖层导致 Java 崩溃时，下次打开启动器自动切回安全模式并关闭 GLES 缓存。
+   - 渲染分辨率缩放与安全模式已移除。
+   - Renderer / AndroidGL20 / SpriteBatch 覆盖包严格按版本匹配（135.2 / 146 / 153 / 160.7）；覆盖包每次启动从 APK 重新提取，失败会写入 `carrier_perf.log`。
 
 ---
 
 ## 使用步骤
 
-1. 安装 `release/像素工厂启动器-9.0.apk`（首次安装需允许安装未知应用）。
+1. 安装 `release/像素工厂启动器-10.0.apk`（首次安装需允许安装未知应用）。
 2. 打开启动器，按提示开启“所有文件访问权限”（Android 设置 → 特殊应用权限 → 所有文件访问）。
 3. 进入“设置”页，点击“授权数据目录”，在系统选择器停在内部存储的 `Android` 这一层，直接点“使用此文件夹”（不要进入 `Android/data` 子目录）。
 4. 回到“实例”页，点击“导入安装包”，选择手机里的 Mindustry APK。
@@ -153,9 +153,9 @@
 
 ## PC 版（电脑端）
 
-同一仓库、同一 **v9.0 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-9.0.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
+同一仓库、同一 **v10.0 Release** 还提供专门给电脑玩家使用的 PC 版启动器（`pc/` 目录，发布包 `release/pixel-factory-launcher-pc-10.0.zip`）。Windows / Linux / macOS 均可运行，需要 Java 8 或更高版本（Mindustry PC 版本本身也需要 Java）。
 
-- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-9.0.jar`
+- 启动方式：解压后 Windows 双击 `启动器.bat`；Linux/macOS 运行 `./启动器.sh`；或 `java -jar PixelFactoryLauncher-PC-10.0.jar`
 - 实例：导入 Mindustry 桌面版 `Mindustry.jar`（或“自动检测 Steam 安装”：解析 `steamapps/libraryfolders.vdf`、Windows 注册表与常见路径，支持其他盘符/自定义库），查看 JAR、版本、数据目录、运行状态；支持切换、重命名、修改版本号、删除、启动/停止
 - 模组：读取头像与完整元数据，卡片折叠/展开，导入（`.zip`/`.jar`，可多选）、启用/禁用、删除、刷新、版本隔离（按实例版本号过滤）
 - 图形：读写游戏 `settings.bin`，提供“流畅优先 / 均衡 / 原版默认”预设；首次修改前备份为 `settings.bin.pc.bak`
@@ -181,7 +181,7 @@
 - 时长 64 秒 · 1920×1080 · 30fps · H.264 + AAC
 - 原创电子配乐（贴合游戏风格的合成器/鼓点，无版权问题，无人声）
 - 中文逐字打字机字幕，主要展示 PC 版五个页面与弹窗
-- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 9.0 双端同样同仓库、v9.0 Release 同步发布
+- 片尾强调 **双端通用**（宣传片为 8.7 版：Android 载体启动器 8.7 + PC 版启动器 8.7）；当前 10.0 双端同样同仓库、v10.0 Release 同步发布
 - 下载/在线播放：[`pixel-factory-launcher-promo-8.7.mp4`](https://github.com/OKVV-UX/pixel-factory-launcher/releases/download/v8.7/pixel-factory-launcher-promo-8.7.mp4)
 - PC 版启动器“设置 → 关于”里也有“观看宣传片”按钮，会外链打开该视频
 
@@ -196,14 +196,19 @@
 │   ├── MainActivity.java              # WebView 主界面入口
 │   ├── LauncherBridge.java            # @JavascriptInterface 桥接层（核心逻辑）
 │   ├── CarrierActivity.java           # :game 进程载体：注入 dex/assets/so 并启动游戏
-│   ├── GLCache.java                   # GLES 状态缓存
+│   ├── GLCache.java                   # GLES 状态缓存（返回值约定：true=执行真实 GL 调用）
+│   ├── HotOpt.java                    # 高负载优化/粒子与标签开关
+│   ├── MusicActivity.java             # 本地音乐播放器界面 / 文件导入
+│   ├── MusicManager.java              # 本地音乐 MediaPlayer 播放内核
+│   ├── ModBrowser.java                # 模组下载/镜像/自动汉化
 │   ├── FrameStats.java                # 帧率/帧时间统计
-│   ├── ModBrowser.java                # 模组列表/下载/镜像回退/自动汉化
 │   ├── SettingsBin.java               # 读写游戏 settings.bin
 │   ├── Fs.java                        # 文件/挂载路径工具
 │   └── InstallResultReceiver.java     # 安装结果广播接收
 ├── assets/
 │   ├── index.html                     # 启动器全部界面（HTML/CSS/JS）
+│   ├── builtin/                       # 内置优化模组 + 音乐入口模组
+│   ├── music/index.html               # 内置音乐播放器界面
 │   ├── logo.png                       # MINDUSTRY 标题 Logo
 │   ├── fonts/                         # font.woff、tech.ttf
 │   └── carrier/                       # libcarrier_opt.so + override_* 覆盖包
@@ -211,8 +216,8 @@
 ├── csrc/carrier_opt.c                 # 双大核绑定原生库源码
 ├── rust-src/                          # 135.2 Rust 精确帧限速 JNI 模块源码
 ├── docs/
-│   ├── 使用说明.md                    # 使用说明（9.0）
-│   ├── 启动器说明.txt                 # 完整更新记录（至 9.0）
+│   ├── 使用说明.md                    # 使用说明（10.0）
+│   ├── 启动器说明.txt                 # 完整更新记录（至 10.0）
 │   └── screenshot-game.jpg            # 游戏内 60 FPS 实测截图
 ├── pc/                                # PC 版（Windows / Linux / macOS）源码与说明
 │   ├── src/com/dsh/mindustrylauncher/pc/
@@ -221,8 +226,8 @@
 │   ├── build.sh / build.bat
 │   ├── README.md / 使用说明.txt
 ├── release/
-│   ├── 像素工厂启动器-9.0.apk         # Android 已签名发布 APK
-│   └── pixel-factory-launcher-pc-9.0.zip  # PC 版发布包（jar + bat + sh + 说明）
+│   ├── 像素工厂启动器-10.0.apk         # Android 已签名发布 APK
+│   └── pixel-factory-launcher-pc-10.0.zip  # PC 版发布包（jar + bat + sh + 说明）
 ```
 
 ---
@@ -256,14 +261,10 @@
 
 ## 常见问题 / 排障
 
-**黑屏 / 闪退排查流程**
-1. 设置页开启“载体安全模式”，关闭“GLES 状态缓存”，启动同一 APK。
-   - 仍黑屏：问题在载体基础流程，请到“诊断”页复制日志反馈。
-   - 能进入：问题在覆盖层，继续下一步。
-2. 关闭安全模式，只勾选“渲染器覆盖 Renderer”，测试。
-3. 通过后勾选“批处理排序 SpriteBatch”，测试。
-4. 通过后勾选“GLES 包装层 AndroidGL20”，并开启“GLES 状态缓存”，测试。
-5. 定位到具体层后反馈即可。
+**画面异常 / 闪退排查流程**
+1. 在启动器设置页关闭“极致性能渲染”“GLES 状态缓存”“SpriteBatch 排序优化”“双大核绑定”后重启游戏测试。
+2. 若仍异常，关闭“内置性能优化模组”并重启游戏。
+3. 打开“诊断”页复制日志或生成报告反馈。
 
 **其他提示**
 - 无法读取 `Android/data` 下的存档/模组：请在设置页重新“授权数据目录”，系统选择器停在 `Android` 层点击“使用此文件夹”。
@@ -277,12 +278,14 @@
 
 ## 更新记录
 
-完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 9.0）。当前版本 9.0（versionCode 87）主要包含：
+完整更新记录见 [`docs/启动器说明.txt`](docs/启动器说明.txt)（从早期版本到 10.0）。当前版本 10.0（versionCode 103）主要包含：
 
 - 模组 Java/代码模组识别修复（`.class` / `classes.dex` / `main`）。
 - 模组名称、作者、简介清理 Mindustry 颜色标记，统一纯白显示。
 - 自 6.x 起的自研渲染优化、GLES 状态缓存、SpriteBatch 优化、分辨率缩放、双大核、16:9 画面比例、自定义背景等。
 - 8.7 修订：默认模组来源目录为 `/sdcard/像素工厂/启动器/mods`（存在时），不移动/复制/删除该目录里的原始模组。
+- 9.1 - 9.9：内置性能优化模组（动态画质降级、MI2 Utilities 库存标签关闭）、粒子特效完全跳过且保留音效、修复 GLES 缓存返回值反转、覆盖包缓存强制刷新、嵌套 bundles/mod.json 翻译支持。
+- 10.0：新增启动器“音乐”页签与游戏暂停菜单“音乐”按钮，本地 kf 目录背景音乐播放器（与 PC 版 10.0 同仓库 v10.0 Release 发布）。
 - 9.0（汇集 8.8 / 8.9 小版本更新）：
   - 实例“编辑详细信息”只保留自定义显示名称与头像，仅保存在启动器内，不改 APK 底层名称/代码/数据。
   - 模组页新增“下载”：游戏内模组浏览器 GitHub 列表（含镜像回退、进度显示、Java Release jar 优先），支持最低版本筛选、模糊搜索、相关度/星标排序；模组简介默认折叠、点按展开。

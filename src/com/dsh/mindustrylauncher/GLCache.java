@@ -3,8 +3,8 @@ package com.dsh.mindustrylauncher;
 import java.util.Arrays;
 
 /**
- * 自研 GLES 状态缓存层：载体覆盖的 AndroidGL20 在每个 GL 调用前先询问本类，
- * 重复的纹理/缓冲/程序/能力/混合/视口/裁剪状态直接跳过，减少 JNI 与驱动调用。
+ * 自研 GLES 状态缓存层：载体覆盖的 AndroidGL20 在每个 GL 调用前先询问本类。
+ * 所有带返回值的方法统一约定：返回 true 表示执行真实 GL 调用，返回 false 表示命中缓存可跳过。
  * 每帧开始时清空缓存，保证与直接 GLES 调用、上下文重建和模组自定义着色器兼容。
  */
 public class GLCache{
@@ -96,76 +96,75 @@ public class GLCache{
     }
 
     public static boolean activeTexture(int texture){
-        if(!enabled) return false;
+        if(!enabled){ activeUnit = -1; return true; }
         int unit = texture - 0x84C0; // GL_TEXTURE0
         if(unit < 0 || unit >= 8){
             activeUnit = -1;
-            return false;
+            return true;
         }
-        // glActiveTexture 本身调用频率很低，为保证纹理单元状态绝对准确，不跳过真实 GL 调用，
-        // 只更新 activeUnit 供 glBindTexture 缓存分槽使用。
+        // glActiveTexture 总是真实执行，只更新 activeUnit 供 glBindTexture 缓存分槽使用。
         activeUnit = unit;
-        return false;
+        return true;
     }
 
     public static boolean bindTexture(int target, int texture){
-        if(!enabled || activeUnit < 0) return false;
+        if(!enabled || activeUnit < 0) return true;
         int ti = target == 0x0DE1 ? 0 : (target == 0x8513 ? 1 : -1);
-        if(ti < 0) return false;
+        if(ti < 0) return true;
         int idx = activeUnit * 2 + ti;
-        if(textures[idx] == texture){ hits++; return true; }
+        if(textures[idx] == texture){ hits++; return false; }
         textures[idx] = texture;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean bindBuffer(int target, int buffer){
         // GLES3 的 ELEMENT_ARRAY_BUFFER 绑定属于 VAO 状态，glBindVertexArray 会隐式切换它，
         // 不经过 glBindBuffer 调用，因此缓冲绑定不做跳过，始终交给驱动执行，避免 VAO 场景错乱。
-        return false;
+        return true;
     }
 
     public static boolean bindFramebuffer(int target, int fbo){
-        if(!enabled) return false;
+        if(!enabled) return true;
         if(target != 0x8D40){
             // GLES3 的 READ/DRAW framebuffer 绑定会改变真实状态，遇到时清空缓存不跳过
             framebuffer = -1;
-            return false;
+            return true;
         }
-        if(framebuffer == fbo){ hits++; return true; }
+        if(framebuffer == fbo){ hits++; return false; }
         framebuffer = fbo;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean bindRenderbuffer(int target, int rbo){
-        if(!enabled) return false;
+        if(!enabled) return true;
         if(target != 0x8D41){
             renderbuffer = -1;
-            return false;
+            return true;
         }
-        if(renderbuffer == rbo){ hits++; return true; }
+        if(renderbuffer == rbo){ hits++; return false; }
         renderbuffer = rbo;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean useProgram(int p){
-        if(!enabled) return false;
-        if(program == p){ hits++; return true; }
+        if(!enabled) return true;
+        if(program == p){ hits++; return false; }
         program = p;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean setCapability(int cap, boolean on){
-        if(!enabled) return false;
-        if(cap < 0 || cap >= caps.length) return false;
+        if(!enabled) return true;
+        if(cap < 0 || cap >= caps.length) return true;
         byte state = on ? (byte)1 : (byte)2;
-        if(caps[cap] == state){ hits++; return true; }
+        if(caps[cap] == state){ hits++; return false; }
         caps[cap] = state;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean blendFunc(int sfactor, int dfactor){
@@ -173,91 +172,91 @@ public class GLCache{
     }
 
     public static boolean blendFuncSeparate(int srcRGB, int dstRGB, int srcAlpha, int dstAlpha){
-        if(!enabled) return false;
-        if(blend[0] == srcRGB && blend[1] == dstRGB && blend[2] == srcAlpha && blend[3] == dstAlpha){ hits++; return true; }
+        if(!enabled) return true;
+        if(blend[0] == srcRGB && blend[1] == dstRGB && blend[2] == srcAlpha && blend[3] == dstAlpha){ hits++; return false; }
         blend[0] = srcRGB;
         blend[1] = dstRGB;
         blend[2] = srcAlpha;
         blend[3] = dstAlpha;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean viewport(int x, int y, int w, int h){
-        if(!enabled) return false;
-        if(viewport[0] == x && viewport[1] == y && viewport[2] == w && viewport[3] == h){ hits++; return true; }
+        if(!enabled) return true;
+        if(viewport[0] == x && viewport[1] == y && viewport[2] == w && viewport[3] == h){ hits++; return false; }
         viewport[0] = x; viewport[1] = y; viewport[2] = w; viewport[3] = h;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean scissor(int x, int y, int w, int h){
-        if(!enabled) return false;
-        if(scissor[0] == x && scissor[1] == y && scissor[2] == w && scissor[3] == h){ hits++; return true; }
+        if(!enabled) return true;
+        if(scissor[0] == x && scissor[1] == y && scissor[2] == w && scissor[3] == h){ hits++; return false; }
         scissor[0] = x; scissor[1] = y; scissor[2] = w; scissor[3] = h;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean depthMask(boolean flag){
-        if(!enabled) return false;
+        if(!enabled) return true;
         int state = flag ? 2 : 1;
-        if(depthMaskState == state){ hits++; return true; }
+        if(depthMaskState == state){ hits++; return false; }
         depthMaskState = state;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean colorMask(boolean r, boolean g, boolean b, boolean a){
-        if(!enabled) return false;
+        if(!enabled) return true;
         int state = (r ? 1 : 0) | (g ? 2 : 0) | (b ? 4 : 0) | (a ? 8 : 0);
-        if(colorMaskState == state){ hits++; return true; }
+        if(colorMaskState == state){ hits++; return false; }
         colorMaskState = state;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean cullFace(int mode){
-        if(!enabled) return false;
-        if(cullFaceState == mode){ hits++; return true; }
+        if(!enabled) return true;
+        if(cullFaceState == mode){ hits++; return false; }
         cullFaceState = mode;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean frontFace(int mode){
-        if(!enabled) return false;
-        if(frontFaceState == mode){ hits++; return true; }
+        if(!enabled) return true;
+        if(frontFaceState == mode){ hits++; return false; }
         frontFaceState = mode;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean depthFunc(int func){
-        if(!enabled) return false;
-        if(depthFuncState == func){ hits++; return true; }
+        if(!enabled) return true;
+        if(depthFuncState == func){ hits++; return false; }
         depthFuncState = func;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean clearColor(float r, float g, float b, float a){
-        if(!enabled) return false;
+        if(!enabled) return true;
         int br = Float.floatToRawIntBits(r), bg = Float.floatToRawIntBits(g);
         int bb = Float.floatToRawIntBits(b), ba = Float.floatToRawIntBits(a);
-        if(clearColorState[0] == br && clearColorState[1] == bg && clearColorState[2] == bb && clearColorState[3] == ba){ hits++; return true; }
+        if(clearColorState[0] == br && clearColorState[1] == bg && clearColorState[2] == bb && clearColorState[3] == ba){ hits++; return false; }
         clearColorState[0] = br; clearColorState[1] = bg; clearColorState[2] = bb; clearColorState[3] = ba;
         misses++;
-        return false;
+        return true;
     }
 
     public static boolean clearDepth(float d){
-        if(!enabled) return false;
+        if(!enabled) return true;
         int bits = Float.floatToRawIntBits(d);
-        if(clearDepthState == bits){ hits++; return true; }
+        if(clearDepthState == bits){ hits++; return false; }
         clearDepthState = bits;
         misses++;
-        return false;
+        return true;
     }
 
     public static void invalidateTexture(int texture){

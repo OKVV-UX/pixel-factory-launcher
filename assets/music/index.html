@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>音乐播放器</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#10151e;color:#fff;font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;padding:8px 12px 10px}
+.top{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding-bottom:6px;border-bottom:1px solid #253041}
+.top h1{font-size:16px;margin:0;flex:1;font-weight:700}
+.btn{background:#1b2534;border:1px solid #2c3a4e;color:#fff;border-radius:8px;padding:7px 11px;font-size:13px;cursor:pointer}
+.btn:active{opacity:.7}
+.btn.pri{background:#ffd166;color:#111;border-color:#ffd166;font-weight:700}
+.btn.blue{background:#1f3a5f;border-color:#2e5a8f}
+.main{display:flex;gap:10px;flex:1;min-height:0;padding-top:8px}
+.left{flex:1.15;display:flex;flex-direction:column;min-width:0;background:#151d2a;border:1px solid #253041;border-radius:12px;padding:10px}
+.right{flex:0.85;display:flex;flex-direction:column;min-width:0;background:#151d2a;border:1px solid #253041;border-radius:12px;padding:8px}
+.now-title{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-sub{font-size:11.5px;color:#9fb0c4;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kfpath{font-size:11px;color:#7f90a4;margin-top:6px;word-break:break-all}
+.cover{flex:1;min-height:0;margin:8px 0;border-radius:12px;background:linear-gradient(135deg,#1d2c46,#2a203a 55%,#1a2a3d);border:1px solid #2c3a4e;display:flex;align-items:center;justify-content:center;font-size:56px;color:#ffd166;overflow:hidden}
+.progress-row{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#c7d2e0;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-width:0;accent-color:#ffd166;height:20px}
+.controls{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:6px}
+.ctrl{width:46px;height:38px;border-radius:10px;border:1px solid #2c3a4e;background:#1b2534;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ctrl.play{width:62px;background:#ffd166;color:#111;border-color:#ffd166;font-size:22px}
+.ctrl.on{background:#5b4a17;border-color:#ffd166;color:#ffd166}
+.ctrl:active{opacity:.7}
+.extra{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#c7d2e0}
+.extra .vol{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
+.search{width:100%;background:#0f141d;border:1px solid #2c3a4e;color:#fff;border-radius:8px;padding:8px 10px;font-size:12.5px;outline:none;margin-bottom:6px;flex:0 0 auto}
+.list-head{display:flex;justify-content:space-between;font-size:11.5px;color:#9fb0c4;margin:2px 2px 6px;flex:0 0 auto}
+#list{flex:1;overflow-y:auto;min-height:0;-webkit-overflow-scrolling:touch;padding-right:2px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:8px;border:1px solid transparent;cursor:pointer;font-size:13px;margin-bottom:4px;background:#111926}
+.item:active{opacity:.75}
+.item.active{background:#243247;border-color:#ffd166}
+.item .idx{width:22px;color:#8fa0b4;font-size:11px;text-align:right;flex:0 0 auto}
+.item.active .idx{color:#ffd166}
+.item .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{text-align:center;color:#8fa0b4;font-size:12.5px;padding:24px 8px;line-height:1.7}
+.hint{font-size:11px;color:#8293a8;line-height:1.5;margin-top:5px;flex:0 0 auto}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#243247;border:1px solid #3a4b64;border-radius:9px;padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:80%;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <h1>音乐播放器</h1>
+    <button class="btn pri" onclick="pickFiles()">导入音乐</button>
+    <button class="btn" onclick="refreshAll()">刷新</button>
+    <button class="btn blue" onclick="closePlayer()">返回游戏</button>
+  </div>
+  <div class="main">
+    <div class="left">
+      <div class="now-title" id="nowTitle">未播放</div>
+      <div class="now-sub" id="nowSub">本地音乐目录 kf</div>
+      <div class="kfpath" id="kfPath"></div>
+      <div class="cover" id="cover">♪</div>
+      <div class="progress-row">
+        <span id="tCur">00:00</span>
+        <input type="range" id="seek" min="0" max="1000" value="0" oninput="onSeekInput(this.value)">
+        <span id="tDur">00:00</span>
+      </div>
+      <div class="controls">
+        <button class="ctrl" id="btnShuffle" onclick="toggleShuffle()" title="随机播放">🔀</button>
+        <button class="ctrl" onclick="prevTrack()" title="上一首">⏮</button>
+        <button class="ctrl play" id="btnPlay" onclick="togglePlay()" title="播放/暂停">▶</button>
+        <button class="ctrl" onclick="nextTrack()" title="下一首">⏭</button>
+        <button class="ctrl" id="btnRepeat" onclick="cycleRepeat()" title="顺序/列表循环/单曲循环">🔁</button>
+      </div>
+      <div class="extra">
+        <span>音量</span>
+        <div class="vol"><input type="range" id="vol" min="0" max="100" value="100" oninput="onVolume(this.value)"></div>
+        <span id="volTxt">100%</span>
+      </div>
+      <div class="hint">本地导入会复制到 kf 目录；退出本界面后音乐继续播放。支持 mp3 / flac / wav / ogg / m4a / aac。</div>
+    </div>
+    <div class="right">
+      <input class="search" id="search" placeholder="搜索本地音乐" oninput="renderList()">
+      <div class="list-head"><span>播放列表</span><span id="count">0 首</span></div>
+      <div id="list"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+"use strict";
+var TRACKS = [];
+var STATE = {ok:false,path:"",playing:false,position:0,duration:0,volume:1,shuffle:false,repeat:0};
+var seeking = false;
+var pollTimer = null;
+function $(s){ return document.querySelector(s); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function call(fn){
+  try{
+    var args = Array.prototype.slice.call(arguments, 1);
+    if(window.AndroidMusic && window.AndroidMusic[fn]) return window.AndroidMusic[fn].apply(window.AndroidMusic, args);
+  }catch(e){}
+  return null;
+}
+function toast(msg){
+  var el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(function(){ el.classList.remove("show"); }, 2200);
+}
+function baseName(p){
+  var s = String(p || "");
+  var i = s.lastIndexOf("/");
+  return i >= 0 ? s.substring(i + 1) : s;
+}
+function fmtTime(ms){
+  ms = Math.max(0, Number(ms) || 0);
+  var sec = Math.floor(ms / 1000);
+  var m = Math.floor(sec / 60);
+  var s = sec % 60;
+  return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+}
+function loadTracks(silent){
+  var raw = call("listTracks");
+  try{ TRACKS = JSON.parse(raw || "[]"); }catch(e){ TRACKS = []; }
+  call("setPlaylist", JSON.stringify(TRACKS.map(function(t){ return t.path; })));
+  renderList();
+  if(!silent) toast("已刷新列表：" + TRACKS.length + " 首");
+}
+function filtered(){
+  var q = ($("#search").value || "").trim().toLowerCase();
+  if(!q) return TRACKS;
+  return TRACKS.filter(function(t){ return String(t.name || "").toLowerCase().indexOf(q) >= 0; });
+}
+function renderList(){
+  var arr = filtered();
+  var box = $("#list");
+  $("#count").textContent = arr.length + " 首";
+  if(!arr.length){
+    box.innerHTML = '<div class="empty">' + (TRACKS.length ? '没有匹配的音乐' : '暂无本地音乐<br>点击右上角“导入音乐”，或把音乐文件放入下方 kf 目录') + '</div>';
+    return;
+  }
+  var h = "";
+  for(var i = 0; i < arr.length; i++){
+    var t = arr[i];
+    var active = STATE.path && t.path === STATE.path;
+    h += '<div class="item' + (active ? ' active' : '') + '" onclick="playPath(\'' + jsq(t.path) + '\')">'
+       + '<div class="idx">' + (active && STATE.playing ? '♪' : (i + 1)) + '</div>'
+       + '<div class="nm">' + esc(t.name || baseName(t.path)) + '</div></div>';
+  }
+  box.innerHTML = h;
+}
+function jsq(s){
+  return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\r/g, "\\r").replace(/\n/g, "\\n").replace(/</g, "\\u003c");
+}
+function playPath(path){
+  var err = call("play", path);
+  if(err){ toast(String(err)); return; }
+  setTimeout(refreshState, 120);
+}
+function togglePlay(){
+  if(!STATE.path){
+    var arr = filtered();
+    if(arr.length) playPath(arr[0].path);
+    return;
+  }
+  call("toggle");
+  setTimeout(refreshState, 80);
+}
+function nextTrack(){ call("next"); setTimeout(refreshState, 100); }
+function prevTrack(){ call("prev"); setTimeout(refreshState, 100); }
+function toggleShuffle(){
+  STATE.shuffle = !STATE.shuffle;
+  call("setShuffle", !!STATE.shuffle);
+  setTimeout(refreshState, 60);
+}
+function cycleRepeat(){
+  STATE.repeat = (Number(STATE.repeat) + 1) % 3;
+  call("setRepeat", STATE.repeat);
+  setTimeout(refreshState, 60);
+}
+function onSeekInput(v){
+  seeking = true;
+  var dur = Number(STATE.duration) || 0;
+  $("#tCur").textContent = fmtTime(dur * (Number(v) / 1000));
+}
+function commitSeek(v){
+  seeking = false;
+  var dur = Number(STATE.duration) || 0;
+  if(dur > 0) call("seek", Math.round(dur * (Number(v) / 1000)));
+  setTimeout(refreshState, 80);
+}
+function onVolume(v){
+  var n = Math.max(0, Math.min(100, Number(v)));
+  call("setVolume", n / 100);
+  $("#volTxt").textContent = Math.round(n) + "%";
+  STATE.volume = n / 100;
+}
+function refreshState(){
+  var r = call("getState");
+  try{ STATE = JSON.parse(r || "{}"); }catch(e){ return; }
+  if(!STATE || !STATE.ok) return;
+  var title = STATE.path ? baseName(STATE.path) : "未播放";
+  $("#nowTitle").textContent = title;
+  $("#nowSub").textContent = STATE.path ? "正在播放本地音乐" : "本地音乐目录 kf";
+  $("#cover").textContent = STATE.playing ? "♫" : "♪";
+  $("#btnPlay").textContent = STATE.playing ? "⏸" : "▶";
+  $("#btnShuffle").classList.toggle("on", !!STATE.shuffle);
+  var rep = Number(STATE.repeat) || 0;
+  var br = $("#btnRepeat");
+  br.classList.toggle("on", rep !== 0);
+  br.textContent = rep === 2 ? "🔂" : "🔁";
+  br.title = rep === 0 ? "顺序播放" : (rep === 1 ? "列表循环" : "单曲循环");
+  var dur = Number(STATE.duration) || 0, pos = Math.min(Number(STATE.position) || 0, dur || Number(STATE.position) || 0);
+  $("#tDur").textContent = fmtTime(dur);
+  if(!seeking){
+    $("#tCur").textContent = fmtTime(pos);
+    var sk = $("#seek");
+    if(dur > 0) sk.value = Math.round(pos * 1000 / dur);
+    else sk.value = 0;
+  }
+  var vol = Math.round((STATE.volume === undefined ? 1 : Number(STATE.volume)) * 100);
+  if(document.activeElement && document.activeElement.id === "vol" && $("#vol").value !== String(vol)){} else { $("#vol").value = vol; }
+  $("#volTxt").textContent = vol + "%";
+  renderList();
+}
+function refreshAll(){
+  loadTracks(true);
+  refreshState();
+}
+function pickFiles(){ call("pickFiles"); }
+function closePlayer(){ call("close"); }
+window.__onMusicImported = function(count){
+  toast("已导入 " + (count || 0) + " 首到 kf 目录");
+  loadTracks(true);
+};
+window.__musicRefresh = function(){ loadTracks(true); };
+document.addEventListener("DOMContentLoaded", function(){
+  var seek = $("#seek");
+  seek.addEventListener("change", function(){ commitSeek(this.value); });
+  seek.addEventListener("touchend", function(){ commitSeek(this.value); });
+  seek.addEventListener("mouseup", function(){ commitSeek(this.value); });
+  var kf = call("getKfPath");
+  if(kf) $("#kfPath").textContent = "kf 目录：" + kf;
+  refreshAll();
+  pollTimer = setInterval(function(){ if(!seeking) refreshState(); else { var r = call("getState"); try{ var s = JSON.parse(r || "{}"); if(s && s.ok) STATE = s; }catch(e){} } }, 400);
+});
+</script>
+</body>
+</html>
